@@ -58,9 +58,9 @@ export function MarketsTable({
         </thead>
         <tbody>
           {markets.map((m) => (
-            <tr key={m.id}>
+            <tr key={m.id} style={{ cursor: "pointer" }}>
               <td>
-                <span className="market-name">{m.title}</span>
+                <a href={`/edge/market/${m.id}`} className="market-name">{m.title}</a>
                 <span className="market-event">{m.event}</span>
               </td>
               <td className="right">
