@@ -1,87 +1,45 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { encodeCredentials } from "@/modules/ingestion/credentials";
-import { testKalshiConnection } from "@/modules/ingestion/kalshi";
-import { testPolymarketConnection } from "@/modules/ingestion/polymarket";
+import { testDomeConnection } from "@/modules/ingestion/dome";
 
-const KALSHI_COOKIE = "cm_kalshi_creds";
-const POLY_COOKIE = "cm_poly_creds";
+const DOME_COOKIE = "cm_dome_key";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const { platform, action } = body as { platform: string; action: string };
+  const { action } = body as { action: string };
 
   const jar = await cookies();
 
   // Disconnect
   if (action === "disconnect") {
-    if (platform === "kalshi") {
-      jar.delete(KALSHI_COOKIE);
-    } else if (platform === "polymarket") {
-      jar.delete(POLY_COOKIE);
-    }
+    jar.delete(DOME_COOKIE);
     return NextResponse.json({ ok: true, connected: false });
   }
 
-  // Connect Kalshi
-  if (platform === "kalshi" && action === "connect") {
-    const { apiKey, privateKey } = body as { apiKey: string; privateKey: string };
+  // Connect
+  if (action === "connect") {
+    const { apiKey } = body as { apiKey: string };
 
-    if (!apiKey || !privateKey) {
+    if (!apiKey || apiKey.trim().length === 0) {
       return NextResponse.json(
-        { ok: false, error: "API key and private key are required" },
+        { ok: false, error: "API key is required" },
         { status: 400 }
       );
     }
 
-    const creds = { apiKey, privateKey };
-    const connected = await testKalshiConnection(creds);
+    const config = { apiKey: apiKey.trim() };
+    const connected = await testDomeConnection(config);
 
     if (!connected) {
       return NextResponse.json(
-        { ok: false, error: "Could not connect to Kalshi. Check your credentials." },
+        { ok: false, error: "Could not connect with this API key. Check your Dome API key and try again." },
         { status: 401 }
       );
     }
 
-    jar.set(KALSHI_COOKIE, encodeCredentials(creds), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: COOKIE_MAX_AGE,
-      path: "/",
-    });
-
-    return NextResponse.json({ ok: true, connected: true });
-  }
-
-  // Connect Polymarket
-  if (platform === "polymarket" && action === "connect") {
-    const { apiKey, secret, passphrase } = body as {
-      apiKey: string;
-      secret: string;
-      passphrase: string;
-    };
-
-    if (!apiKey || !secret || !passphrase) {
-      return NextResponse.json(
-        { ok: false, error: "API key, secret, and passphrase are required" },
-        { status: 400 }
-      );
-    }
-
-    const creds = { apiKey, secret, passphrase };
-    const connected = await testPolymarketConnection(creds);
-
-    if (!connected) {
-      return NextResponse.json(
-        { ok: false, error: "Could not connect to Polymarket. Check your credentials." },
-        { status: 401 }
-      );
-    }
-
-    jar.set(POLY_COOKIE, encodeCredentials(creds), {
+    jar.set(DOME_COOKIE, encodeCredentials(config), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",

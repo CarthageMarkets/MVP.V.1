@@ -1,80 +1,42 @@
 import { NextResponse } from "next/server";
-import { getKalshiCreds, getPolymarketCreds } from "@/modules/ingestion/credentials";
-import { getKalshiPositions, getKalshiBalance } from "@/modules/ingestion/kalshi";
-import { getPolymarketPositions } from "@/modules/ingestion/polymarket";
+import { getDomeConfig } from "@/modules/ingestion/credentials";
+import { getDomeWallet, getDomeWalletPnL, getDomePositions } from "@/modules/ingestion/dome";
 
-type NormalizedPosition = {
-  exchange: "kalshi" | "polymarket";
-  marketTicker: string;
-  side: "yes" | "no";
-  contracts: number;
-  avgPrice: number;
-  currentValue: number;
-};
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const walletAddress = url.searchParams.get("wallet");
 
-export async function GET() {
-  const [kalshiCreds, polyCreds] = await Promise.all([
-    getKalshiCreds(),
-    getPolymarketCreds(),
-  ]);
+  const domeConfig = await getDomeConfig();
 
-  const positions: NormalizedPosition[] = [];
-  let kalshiBalance: { balance: number; portfolioValue: number } | null = null;
-
-  // Kalshi positions
-  if (kalshiCreds) {
-    try {
-      const [rawPositions, rawBalance] = await Promise.all([
-        getKalshiPositions(kalshiCreds),
-        getKalshiBalance(kalshiCreds),
-      ]);
-
-      kalshiBalance = {
-        balance: rawBalance.balance / 100,
-        portfolioValue: rawBalance.portfolio_value / 100,
-      };
-
-      for (const p of rawPositions) {
-        positions.push({
-          exchange: "kalshi",
-          marketTicker: p.market_ticker,
-          side: p.side,
-          contracts: p.quantity,
-          avgPrice: p.average_price / 100,
-          currentValue: p.market_value / 100,
-        });
-      }
-    } catch {
-      // Kalshi unavailable
-    }
+  if (!domeConfig) {
+    return NextResponse.json({ connected: false, wallet: null, pnl: null, positions: null });
   }
 
-  // Polymarket positions
-  if (polyCreds) {
-    try {
-      const rawPositions = await getPolymarketPositions(polyCreds);
-
-      for (const p of rawPositions) {
-        positions.push({
-          exchange: "polymarket",
-          marketTicker: p.market_id,
-          side: p.outcome.toLowerCase() === "yes" ? "yes" : "no",
-          contracts: p.size,
-          avgPrice: p.avg_price,
-          currentValue: p.current_price * p.size,
-        });
-      }
-    } catch {
-      // Polymarket unavailable
-    }
+  if (!walletAddress) {
+    return NextResponse.json({
+      connected: true,
+      wallet: null,
+      pnl: null,
+      positions: null,
+      message: "Pass ?wallet=0x... to fetch wallet data",
+    });
   }
 
-  return NextResponse.json({
-    positions,
-    kalshiBalance,
-    connected: {
-      kalshi: kalshiCreds !== null,
-      polymarket: polyCreds !== null,
-    },
-  });
+  try {
+    const [wallet, pnl, positions] = await Promise.all([
+      getDomeWallet(domeConfig, walletAddress),
+      getDomeWalletPnL(domeConfig, walletAddress),
+      getDomePositions(domeConfig, walletAddress),
+    ]);
+
+    return NextResponse.json({ connected: true, wallet, pnl, positions });
+  } catch {
+    return NextResponse.json({
+      connected: true,
+      wallet: null,
+      pnl: null,
+      positions: null,
+      error: "Failed to fetch wallet data",
+    });
+  }
 }

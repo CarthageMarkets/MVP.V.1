@@ -1,41 +1,34 @@
 import { cookies } from "next/headers";
-import type { KalshiCredentials } from "./kalshi";
-import type { PolymarketCredentials } from "./polymarket";
+import type { DomeConfig } from "./dome";
 
-const KALSHI_COOKIE = "cm_kalshi_creds";
-const POLY_COOKIE = "cm_poly_creds";
+const DOME_COOKIE = "cm_dome_key";
 
 export type ConnectionStatus = {
+  dome: boolean;
+  // Keep these for header display — Dome gives access to both
   kalshi: boolean;
   polymarket: boolean;
 };
 
-export async function getKalshiCreds(): Promise<KalshiCredentials | null> {
+export async function getDomeConfig(): Promise<DomeConfig | null> {
   const jar = await cookies();
-  const raw = jar.get(KALSHI_COOKIE)?.value;
+  const raw = jar.get(DOME_COOKIE)?.value;
   if (!raw) return null;
   try {
-    return JSON.parse(atob(raw)) as KalshiCredentials;
-  } catch {
-    return null;
-  }
-}
-
-export async function getPolymarketCreds(): Promise<PolymarketCredentials | null> {
-  const jar = await cookies();
-  const raw = jar.get(POLY_COOKIE)?.value;
-  if (!raw) return null;
-  try {
-    return JSON.parse(atob(raw)) as PolymarketCredentials;
+    return JSON.parse(atob(raw)) as DomeConfig;
   } catch {
     return null;
   }
 }
 
 export async function getConnectionStatus(): Promise<ConnectionStatus> {
-  const kalshi = (await getKalshiCreds()) !== null;
-  const polymarket = (await getPolymarketCreds()) !== null;
-  return { kalshi, polymarket };
+  const dome = (await getDomeConfig()) !== null;
+  return {
+    dome,
+    // When Dome is connected, both exchanges are accessible
+    kalshi: dome,
+    polymarket: dome,
+  };
 }
 
 export function encodeCredentials(data: unknown): string {

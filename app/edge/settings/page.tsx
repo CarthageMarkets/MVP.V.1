@@ -7,7 +7,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <Header activeExchange="kalshi" />
+      <Header activeExchange="kalshi" connections={status} />
       <div className="settings-layout">
         <div className="settings-main">
           <a href="/edge" className="back-link">
@@ -19,10 +19,10 @@ export default async function SettingsPage() {
 
           <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Connect Exchanges</h1>
           <p className="text-secondary" style={{ fontSize: 14, marginBottom: 32 }}>
-            Link your Kalshi and Polymarket accounts to see real positions, live market data, and cross-venue analytics.
+            Link your prediction market accounts to see real positions, live market data, and cross-venue analytics from both Kalshi and Polymarket.
           </p>
 
-          <ConnectForms kalshiConnected={status.kalshi} polyConnected={status.polymarket} />
+          <ConnectForms connected={status.dome} />
         </div>
       </div>
     </>
