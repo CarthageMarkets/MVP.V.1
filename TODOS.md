@@ -39,3 +39,30 @@
 **Depends on:** Entitlement policy module, shared error taxonomy
 
 ## Completed
+
+## Plan Design Review
+
+### Create DESIGN.md From Locked Plan Baseline
+
+**What:** Create a canonical `DESIGN.md` containing the locked typography, spacing, radius, color-role, and component-primitives baseline from the approved plan.
+
+**Why:** Prevents visual drift across contributors and phases by centralizing design tokens and component vocabulary.
+
+**Context:** Plan-design-review locked baseline decisions in the design doc, but the repo has no standalone DESIGN.md yet.
+
+**Effort:** S
+**Priority:** P1
+**Depends on:** None
+
+### Generate and Approve Screen Mockups When Designer Binary Is Available
+
+**What:** Generate visual mockups for Free and Pro screens and record approved references in `~/.gstack/projects/.../designs/`.
+
+**Why:** Reduces implementation ambiguity and catches visual slop before frontend coding.
+
+**Context:** Current review ran text-only because `DESIGN_NOT_AVAILABLE`; mockup pass is deferred until tool setup is complete.
+
+**Effort:** M
+**Priority:** P1
+**Depends on:** gstack design binary setup
+
