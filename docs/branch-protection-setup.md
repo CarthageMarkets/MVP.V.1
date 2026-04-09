@@ -23,7 +23,7 @@ Turn ON:
 
 When CI is available, add required checks (start with):
 
-- `test`
+- `quality-gate`
 
 If check names change, update this rule immediately.
 
@@ -48,4 +48,3 @@ Run this once after configuration:
 1. Attempt direct push to `main` from a non-admin account -> should fail.
 2. Open PR without review -> merge should be blocked.
 3. Add 1 approval + passing checks -> merge should succeed.
-
