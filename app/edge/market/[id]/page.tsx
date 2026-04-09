@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Header } from "@/components/ui/header";
 import { getMarketDetail } from "@/modules/edge/market-detail";
 import { formatPrice, formatVolume } from "@/modules/edge/markets";
+import { getConnectionStatus } from "@/modules/ingestion/credentials";
 import type { UserPosition, SentimentData, NewsArticle, PricePoint } from "@/modules/edge/market-detail";
 
 function BackLink() {
@@ -184,7 +185,10 @@ export default async function MarketDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const detail = getMarketDetail(id);
+  const [detail, connections] = await Promise.all([
+    Promise.resolve(getMarketDetail(id)),
+    getConnectionStatus(),
+  ]);
 
   if (!detail) {
     notFound();
@@ -194,7 +198,7 @@ export default async function MarketDetailPage({
 
   return (
     <>
-      <Header activeExchange={market.exchange} />
+      <Header activeExchange={market.exchange} connections={connections} />
       <div className="detail-layout">
         <div className="detail-main">
           <BackLink />

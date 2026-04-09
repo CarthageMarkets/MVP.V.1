@@ -1075,3 +1075,182 @@ a:hover {
 .news-sentiment-dot.neutral {
   background: var(--text-secondary);
 }
+
+/* ===== Settings / Connect Page ===== */
+
+.settings-layout {
+  min-height: calc(100vh - 57px);
+  display: flex;
+  justify-content: center;
+}
+
+.settings-main {
+  max-width: 800px;
+  width: 100%;
+  padding: 32px 24px;
+}
+
+.connect-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .connect-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.connect-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.connect-card.kalshi-border {
+  border-top: 3px solid var(--kalshi-accent);
+}
+
+.connect-card.poly-border {
+  border-top: 3px solid var(--poly-accent);
+}
+
+.connect-card-header {
+  margin-bottom: 16px;
+}
+
+.connect-card-title {
+  display: flex;
+  align-items: center;
+}
+
+/* Form elements */
+.form-field {
+  margin-bottom: 14px;
+}
+
+.form-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.form-input::placeholder {
+  color: var(--muted);
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 80px;
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 12px;
+}
+
+.form-error {
+  color: var(--red);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-kalshi {
+  background: var(--kalshi-accent);
+  color: #000;
+}
+
+.btn-kalshi:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-poly {
+  background: var(--poly-accent);
+  color: #fff;
+}
+
+.btn-poly:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* Connection status indicators in header */
+.connection-dots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.conn-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.conn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.conn-dot.connected {
+  background: var(--good);
+  box-shadow: 0 0 4px var(--good);
+}
+
+.conn-dot.disconnected {
+  background: var(--muted);
+}

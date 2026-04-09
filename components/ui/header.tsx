@@ -1,6 +1,13 @@
 import type { Exchange } from "@/modules/edge/markets";
+import type { ConnectionStatus } from "@/modules/ingestion/credentials";
 
-export function Header({ activeExchange }: { activeExchange: Exchange }) {
+export function Header({
+  activeExchange,
+  connections,
+}: {
+  activeExchange: Exchange;
+  connections?: ConnectionStatus;
+}) {
   return (
     <header className="header">
       <div className="header-left">
@@ -18,6 +25,19 @@ export function Header({ activeExchange }: { activeExchange: Exchange }) {
       </div>
 
       <div className="header-right">
+        {connections && (
+          <div className="connection-dots">
+            <span className="conn-indicator">
+              <span className={`conn-dot ${connections.kalshi ? "connected" : "disconnected"}`} />
+              K
+            </span>
+            <span className="conn-indicator">
+              <span className={`conn-dot ${connections.polymarket ? "connected" : "disconnected"}`} />
+              P
+            </span>
+          </div>
+        )}
+
         <div className="exchange-toggle">
           <a
             href="/edge?exchange=kalshi"
@@ -33,12 +53,12 @@ export function Header({ activeExchange }: { activeExchange: Exchange }) {
           </a>
         </div>
 
-        <div className="user-avatar" title="Account">
+        <a href="/edge/settings" className="user-avatar" title="Settings &amp; Connect">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
             <circle cx="12" cy="7" r="4" />
           </svg>
-        </div>
+        </a>
       </div>
     </header>
   );

@@ -3,6 +3,7 @@ import { MarketsTable } from "@/components/ui/markets-table";
 import { EdgeSidebar } from "@/components/ui/edge-sidebar";
 import { getEdgePayload } from "@/modules/edge/service";
 import { getMarkets, type Exchange, type MarketCategory } from "@/modules/edge/markets";
+import { getConnectionStatus } from "@/modules/ingestion/credentials";
 import type { EdgeViewMode } from "@/modules/shared/types";
 
 function parseExchange(value: string | undefined): Exchange {
@@ -39,6 +40,7 @@ export default async function EdgePage({
   const score = Number.isFinite(parsedScore) ? parsedScore : 0.92;
   const gateClosed = params.gate === "closed";
 
+  const connections = await getConnectionStatus();
   const markets = getMarkets(exchange, category ?? undefined);
 
   const edgeData = getEdgePayload(
@@ -59,7 +61,7 @@ export default async function EdgePage({
 
   return (
     <>
-      <Header activeExchange={exchange} />
+      <Header activeExchange={exchange} connections={connections} />
       <div className="pro-layout">
         <MarketsTable markets={markets} activeCategory={category} />
         <EdgeSidebar payload={edgeData} />
