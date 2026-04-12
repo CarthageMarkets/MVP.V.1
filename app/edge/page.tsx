@@ -54,6 +54,13 @@ function parseMinVolume(value: string | undefined): number {
   return parsed;
 }
 
+function parseMaxVolume(value: string | undefined): number | null {
+  if (!value || value.trim() === "") return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
 export default async function EdgePage({
   searchParams,
 }: {
@@ -68,6 +75,7 @@ export default async function EdgePage({
   const score = Number.isFinite(parsedScore) ? parsedScore : 0.92;
   const sort = parseSort(typeof params.sort === "string" ? params.sort : undefined);
   const minVolume = parseMinVolume(typeof params.minVolume === "string" ? params.minVolume : undefined);
+  const maxVolume = parseMaxVolume(typeof params.maxVolume === "string" ? params.maxVolume : undefined);
   const query = typeof params.q === "string" ? params.q : "";
   const gateClosed = params.gate === "closed";
 
@@ -81,6 +89,7 @@ export default async function EdgePage({
         category,
         sort,
         minVolume,
+        maxVolume,
         query,
       });
     } catch {
@@ -91,6 +100,9 @@ export default async function EdgePage({
   if (exchange !== "polymarket") {
     const normalizedQuery = query.trim().toLowerCase();
     markets = markets.filter((item) => item.volume >= minVolume);
+    if (maxVolume !== null) {
+      markets = markets.filter((item) => item.volume <= maxVolume);
+    }
     if (normalizedQuery) {
       markets = markets.filter((item) => {
         const text = `${item.title} ${item.event} ${item.ticker}`.toLowerCase();
@@ -126,6 +138,7 @@ export default async function EdgePage({
           activeExchange={exchange}
           activeSort={sort}
           minVolume={minVolume}
+          maxVolume={maxVolume}
           query={query}
         />
         <EdgeSidebar payload={edgeData} />
