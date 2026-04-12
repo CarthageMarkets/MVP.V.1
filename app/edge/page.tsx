@@ -3,6 +3,7 @@ import { MarketsTable } from "@/components/ui/markets-table";
 import { EdgeSidebar } from "@/components/ui/edge-sidebar";
 import { getEdgePayload } from "@/modules/edge/service";
 import { getMarkets, type Exchange, type MarketCategory } from "@/modules/edge/markets";
+import { getLivePolymarketEdgeMarkets } from "@/modules/edge/live-polymarket";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
 import type { EdgeViewMode } from "@/modules/shared/types";
 
@@ -41,7 +42,18 @@ export default async function EdgePage({
   const gateClosed = params.gate === "closed";
 
   const connections = await getConnectionStatus();
-  const markets = getMarkets(exchange, category ?? undefined);
+  let markets = getMarkets(exchange, category ?? undefined);
+
+  if (exchange === "polymarket") {
+    try {
+      markets = await getLivePolymarketEdgeMarkets({
+        limit: 80,
+        category,
+      });
+    } catch {
+      markets = getMarkets(exchange, category ?? undefined);
+    }
+  }
 
   const edgeData = getEdgePayload(
     "pos-001",
@@ -63,7 +75,11 @@ export default async function EdgePage({
     <>
       <Header activeExchange={exchange} connections={connections} />
       <div className="pro-layout">
-        <MarketsTable markets={markets} activeCategory={category} />
+        <MarketsTable
+          markets={markets}
+          activeCategory={category}
+          activeExchange={exchange}
+        />
         <EdgeSidebar payload={edgeData} />
       </div>
     </>

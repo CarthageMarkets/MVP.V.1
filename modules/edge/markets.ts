@@ -23,6 +23,8 @@ export type Market = {
   volume: number;
   status: MarketStatus;
   expiresAt: string;
+  externalUrl?: string;
+  live?: boolean;
 };
 
 const kalshiMarkets: Market[] = [

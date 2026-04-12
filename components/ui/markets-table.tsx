@@ -1,12 +1,18 @@
-import type { Market, MarketCategory } from "@/modules/edge/markets";
+import type { Exchange, Market, MarketCategory } from "@/modules/edge/markets";
 import { formatPrice, formatVolume, getCategories } from "@/modules/edge/markets";
 
-function CategoryFilters({ active }: { active: MarketCategory | null }) {
+function CategoryFilters({
+  active,
+  exchange,
+}: {
+  active: MarketCategory | null;
+  exchange: Exchange;
+}) {
   const categories = getCategories();
   return (
     <div className="category-filters">
       <a
-        href="?category="
+        href={`/edge?exchange=${exchange}`}
         className={`category-pill${!active ? " active" : ""}`}
       >
         All
@@ -14,7 +20,7 @@ function CategoryFilters({ active }: { active: MarketCategory | null }) {
       {categories.map((cat) => (
         <a
           key={cat}
-          href={`?category=${cat}`}
+          href={`/edge?exchange=${exchange}&category=${encodeURIComponent(cat)}`}
           className={`category-pill${active === cat ? " active" : ""}`}
         >
           {cat}
@@ -27,9 +33,11 @@ function CategoryFilters({ active }: { active: MarketCategory | null }) {
 export function MarketsTable({
   markets,
   activeCategory,
+  activeExchange,
 }: {
   markets: Market[];
   activeCategory: MarketCategory | null;
+  activeExchange: Exchange;
 }) {
   return (
     <div className="markets-panel">
@@ -40,11 +48,13 @@ export function MarketsTable({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="status-dot live" />
-          <span style={{ fontSize: 12, color: "var(--good)" }}>Live</span>
+          <span style={{ fontSize: 12, color: "var(--good)" }}>
+            {activeExchange === "polymarket" ? "Live Polymarket" : "Live"}
+          </span>
         </div>
       </div>
 
-      <CategoryFilters active={activeCategory} />
+      <CategoryFilters active={activeCategory} exchange={activeExchange} />
 
       <table className="markets-table">
         <thead>
@@ -60,7 +70,14 @@ export function MarketsTable({
           {markets.map((m) => (
             <tr key={m.id} style={{ cursor: "pointer" }}>
               <td>
-                <a href={`/edge/market/${m.id}`} className="market-name">{m.title}</a>
+                <a
+                  href={m.externalUrl ?? `/edge/market/${m.id}`}
+                  className="market-name"
+                  target={m.externalUrl ? "_blank" : undefined}
+                  rel={m.externalUrl ? "noreferrer" : undefined}
+                >
+                  {m.title}
+                </a>
                 <span className="market-event">{m.event}</span>
               </td>
               <td className="right">
