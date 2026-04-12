@@ -1,12 +1,41 @@
-import type { Market, MarketCategory } from "@/modules/edge/markets";
+import type {
+  Exchange,
+  Market,
+  MarketCategory,
+  MarketSort,
+} from "@/modules/edge/markets";
 import { formatPrice, formatVolume, getCategories } from "@/modules/edge/markets";
 
-function CategoryFilters({ active }: { active: MarketCategory | null }) {
+type FilterState = {
+  exchange: Exchange;
+  category: MarketCategory | null;
+  sort: MarketSort;
+  minVolume: number;
+  query: string;
+};
+
+function edgeHref(state: FilterState): string {
+  const params = new URLSearchParams();
+  params.set("exchange", state.exchange);
+  if (state.category) params.set("category", state.category);
+  if (state.sort !== "volume_desc") params.set("sort", state.sort);
+  if (state.minVolume > 0) params.set("minVolume", String(state.minVolume));
+  if (state.query.trim()) params.set("q", state.query.trim());
+  return `/edge?${params.toString()}`;
+}
+
+function CategoryFilters({
+  active,
+  state,
+}: {
+  active: MarketCategory | null;
+  state: FilterState;
+}) {
   const categories = getCategories();
   return (
     <div className="category-filters">
       <a
-        href="?category="
+        href={edgeHref({ ...state, category: null })}
         className={`category-pill${!active ? " active" : ""}`}
       >
         All
@@ -14,7 +43,7 @@ function CategoryFilters({ active }: { active: MarketCategory | null }) {
       {categories.map((cat) => (
         <a
           key={cat}
-          href={`?category=${cat}`}
+          href={edgeHref({ ...state, category: cat })}
           className={`category-pill${active === cat ? " active" : ""}`}
         >
           {cat}
@@ -24,13 +53,75 @@ function CategoryFilters({ active }: { active: MarketCategory | null }) {
   );
 }
 
+function MarketsControls({ state }: { state: FilterState }) {
+  return (
+    <form method="get" className="category-filters" style={{ marginTop: 8 }}>
+      <input type="hidden" name="exchange" value={state.exchange} />
+      {state.category && <input type="hidden" name="category" value={state.category} />}
+
+      <select name="sort" defaultValue={state.sort} className="category-pill">
+        <option value="volume_desc">Sort: Volume (High)</option>
+        <option value="volume_asc">Sort: Volume (Low)</option>
+        <option value="end_soon">Sort: Ending Soon</option>
+        <option value="end_late">Sort: Ending Later</option>
+        <option value="yes_desc">Sort: Yes Price (High)</option>
+        <option value="yes_asc">Sort: Yes Price (Low)</option>
+      </select>
+
+      <select
+        name="minVolume"
+        defaultValue={String(state.minVolume)}
+        className="category-pill"
+      >
+        <option value="0">Volume: All</option>
+        <option value="100000">Volume: $100K+</option>
+        <option value="1000000">Volume: $1M+</option>
+        <option value="5000000">Volume: $5M+</option>
+        <option value="10000000">Volume: $10M+</option>
+      </select>
+
+      <input
+        name="q"
+        defaultValue={state.query}
+        placeholder="Search market/event"
+        className="category-pill"
+        style={{ minWidth: 180 }}
+      />
+
+      <button type="submit" className="category-pill active">
+        Apply
+      </button>
+
+      <a href={`/edge?exchange=${state.exchange}`} className="category-pill">
+        Clear
+      </a>
+    </form>
+  );
+}
+
 export function MarketsTable({
   markets,
   activeCategory,
+  activeExchange,
+  activeSort,
+  minVolume,
+  query,
 }: {
   markets: Market[];
   activeCategory: MarketCategory | null;
+  activeExchange: Exchange;
+  activeSort: MarketSort;
+  minVolume: number;
+  query: string;
 }) {
+  const state: FilterState = {
+    exchange: activeExchange,
+    category: activeCategory,
+    sort: activeSort,
+    minVolume,
+    query,
+  };
+
   return (
     <div className="markets-panel">
       <div className="panel-header">
@@ -40,11 +131,14 @@ export function MarketsTable({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="status-dot live" />
-          <span style={{ fontSize: 12, color: "var(--good)" }}>Live</span>
+          <span style={{ fontSize: 12, color: "var(--good)" }}>
+            {activeExchange === "polymarket" ? "Live Polymarket" : "Live"}
+          </span>
         </div>
       </div>
 
-      <CategoryFilters active={activeCategory} />
+      <CategoryFilters active={activeCategory} state={state} />
+      <MarketsControls state={state} />
 
       <table className="markets-table">
         <thead>
@@ -60,7 +154,14 @@ export function MarketsTable({
           {markets.map((m) => (
             <tr key={m.id} style={{ cursor: "pointer" }}>
               <td>
-                <a href={`/edge/market/${m.id}`} className="market-name">{m.title}</a>
+                <a
+                  href={m.externalUrl ?? `/edge/market/${m.id}`}
+                  className="market-name"
+                  target={m.externalUrl ? "_blank" : undefined}
+                  rel={m.externalUrl ? "noreferrer" : undefined}
+                >
+                  {m.title}
+                </a>
                 <span className="market-event">{m.event}</span>
               </td>
               <td className="right">

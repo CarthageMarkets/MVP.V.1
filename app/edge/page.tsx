@@ -2,7 +2,14 @@ import { Header } from "@/components/ui/header";
 import { MarketsTable } from "@/components/ui/markets-table";
 import { EdgeSidebar } from "@/components/ui/edge-sidebar";
 import { getEdgePayload } from "@/modules/edge/service";
-import { getMarkets, type Exchange, type MarketCategory } from "@/modules/edge/markets";
+import {
+  getMarkets,
+  sortMarkets,
+  type Exchange,
+  type MarketCategory,
+  type MarketSort,
+} from "@/modules/edge/markets";
+import { getLivePolymarketEdgeMarkets } from "@/modules/edge/live-polymarket";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
 import type { EdgeViewMode } from "@/modules/shared/types";
 
@@ -26,6 +33,27 @@ function parseMode(value: string | undefined): EdgeViewMode {
   return "success";
 }
 
+function parseSort(value: string | undefined): MarketSort {
+  const valid: MarketSort[] = [
+    "volume_desc",
+    "volume_asc",
+    "end_soon",
+    "end_late",
+    "yes_desc",
+    "yes_asc",
+  ];
+  if (value && valid.includes(value as MarketSort)) {
+    return value as MarketSort;
+  }
+  return "volume_desc";
+}
+
+function parseMinVolume(value: string | undefined): number {
+  const parsed = Number(value ?? "0");
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return parsed;
+}
+
 export default async function EdgePage({
   searchParams,
 }: {
@@ -38,10 +66,39 @@ export default async function EdgePage({
   const scoreRaw = typeof params.score === "string" ? params.score : "0.92";
   const parsedScore = Number(scoreRaw);
   const score = Number.isFinite(parsedScore) ? parsedScore : 0.92;
+  const sort = parseSort(typeof params.sort === "string" ? params.sort : undefined);
+  const minVolume = parseMinVolume(typeof params.minVolume === "string" ? params.minVolume : undefined);
+  const query = typeof params.q === "string" ? params.q : "";
   const gateClosed = params.gate === "closed";
 
   const connections = await getConnectionStatus();
-  const markets = getMarkets(exchange, category ?? undefined);
+  let markets = getMarkets(exchange, category ?? undefined);
+
+  if (exchange === "polymarket") {
+    try {
+      markets = await getLivePolymarketEdgeMarkets({
+        limit: 80,
+        category,
+        sort,
+        minVolume,
+        query,
+      });
+    } catch {
+      markets = getMarkets(exchange, category ?? undefined);
+    }
+  }
+
+  if (exchange !== "polymarket") {
+    const normalizedQuery = query.trim().toLowerCase();
+    markets = markets.filter((item) => item.volume >= minVolume);
+    if (normalizedQuery) {
+      markets = markets.filter((item) => {
+        const text = `${item.title} ${item.event} ${item.ticker}`.toLowerCase();
+        return text.includes(normalizedQuery);
+      });
+    }
+    markets = sortMarkets(markets, sort);
+  }
 
   const edgeData = getEdgePayload(
     "pos-001",
@@ -63,7 +120,14 @@ export default async function EdgePage({
     <>
       <Header activeExchange={exchange} connections={connections} />
       <div className="pro-layout">
-        <MarketsTable markets={markets} activeCategory={category} />
+        <MarketsTable
+          markets={markets}
+          activeCategory={category}
+          activeExchange={exchange}
+          activeSort={sort}
+          minVolume={minVolume}
+          query={query}
+        />
         <EdgeSidebar payload={edgeData} />
       </div>
     </>
