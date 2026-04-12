@@ -154,12 +154,7 @@ export function MarketsTable({
           {markets.map((m) => (
             <tr key={m.id} style={{ cursor: "pointer" }}>
               <td>
-                <a
-                  href={m.externalUrl ?? `/edge/market/${m.id}`}
-                  className="market-name"
-                  target={m.externalUrl ? "_blank" : undefined}
-                  rel={m.externalUrl ? "noreferrer" : undefined}
-                >
+                <a href={`/edge/market/${m.id}`} className="market-name">
                   {m.title}
                 </a>
                 <span className="market-event">{m.event}</span>

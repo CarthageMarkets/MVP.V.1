@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import { Header } from "@/components/ui/header";
+import { BacktestChat } from "@/components/ui/backtest-chat";
+import { MarketPricePanel } from "@/components/ui/market-price-panel";
 import { getMarketDetail } from "@/modules/edge/market-detail";
-import { formatPrice, formatVolume } from "@/modules/edge/markets";
+import { formatPrice, formatVolume, getMarkets, type Market } from "@/modules/edge/markets";
+import { getLivePolymarketEdgeMarkets } from "@/modules/edge/live-polymarket";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
-import type { UserPosition, SentimentData, NewsArticle, PricePoint } from "@/modules/edge/market-detail";
+import type { UserPosition, SentimentData, NewsArticle } from "@/modules/edge/market-detail";
 
 function BackLink() {
   return (
@@ -13,43 +16,6 @@ function BackLink() {
       </svg>
       Back to Markets
     </a>
-  );
-}
-
-function PriceChart({ priceHistory }: { priceHistory: PricePoint[] }) {
-  const maxPrice = Math.max(...priceHistory.map((p) => p.yesPrice));
-  const minPrice = Math.min(...priceHistory.map((p) => p.yesPrice));
-  const range = maxPrice - minPrice || 0.01;
-
-  return (
-    <div className="chart-area">
-      <div className="chart-header">
-        <span className="chart-title">Price History</span>
-        <div className="chart-timeframes">
-          <span className="chart-tf-btn">1W</span>
-          <span className="chart-tf-btn active">1M</span>
-          <span className="chart-tf-btn">3M</span>
-          <span className="chart-tf-btn">ALL</span>
-        </div>
-      </div>
-      <div className="chart-bars">
-        {priceHistory.map((point) => {
-          const height = ((point.yesPrice - minPrice) / range) * 100;
-          const dateLabel = point.timestamp.slice(5);
-          return (
-            <div key={point.timestamp} className="chart-bar-col">
-              <span className="chart-bar-price">{(point.yesPrice * 100).toFixed(0)}¢</span>
-              <div
-                className="chart-bar"
-                style={{ height: `${Math.max(height, 5)}%` }}
-                title={`${point.timestamp}: ${formatPrice(point.yesPrice)} | Vol: ${formatVolume(point.volume)}`}
-              />
-              <span className="chart-bar-label">{dateLabel}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 
@@ -172,11 +138,158 @@ function NewsPanel({ news }: { news: NewsArticle[] }) {
             </div>
             <p className="news-title">{article.title}</p>
             <p className="news-snippet">{article.snippet}</p>
+            {article.url && article.url !== "#" && (
+              <a href={article.url} target="_blank" rel="noreferrer" className="news-link">
+                Open source
+              </a>
+            )}
           </div>
         ))}
       </div>
     </div>
   );
+}
+
+function MarketDetailsPanel({ market }: { market: Market }) {
+  const spread = Math.abs(market.yesPrice - market.noPrice) * 100;
+
+  return (
+    <div className="market-details-panel">
+      <h3>Market Details</h3>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Ticker</span>
+        <span className="market-detail-value">{market.ticker}</span>
+      </div>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Category</span>
+        <span className="market-detail-value">{market.category}</span>
+      </div>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Yes / No</span>
+        <span className="market-detail-value">
+          {formatPrice(market.yesPrice)} / {formatPrice(market.noPrice)}
+        </span>
+      </div>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Spread</span>
+        <span className="market-detail-value">{spread.toFixed(1)}¢</span>
+      </div>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Volume</span>
+        <span className="market-detail-value">{formatVolume(market.volume)}</span>
+      </div>
+      <div className="market-detail-row">
+        <span className="market-detail-label">Expires</span>
+        <span className="market-detail-value">{new Date(market.expiresAt).toLocaleString()}</span>
+      </div>
+    </div>
+  );
+}
+
+function OutcomeSummaryPanel({ market }: { market: Market }) {
+  const yes = market.yesPrice * 100;
+  const no = market.noPrice * 100;
+  const tilt = yes - no;
+  const tiltDirection = tilt >= 0 ? "YES bias" : "NO bias";
+
+  return (
+    <div className="market-summary-card">
+      <p className="market-summary-kicker">Outcome split</p>
+      <div className="market-summary-grid">
+        <div className="yes">
+          <span>YES</span>
+          <strong>{yes.toFixed(1)}%</strong>
+        </div>
+        <div className="no">
+          <span>NO</span>
+          <strong>{no.toFixed(1)}%</strong>
+        </div>
+      </div>
+      <div className="market-summary-meta">
+        <div>
+          <span>Tilt</span>
+          <strong className={tilt >= 0 ? "positive" : "negative"}>
+            {tilt >= 0 ? "+" : ""}{tilt.toFixed(1)} pts
+          </strong>
+        </div>
+        <div>
+          <span>Signal</span>
+          <strong>{tiltDirection}</strong>
+        </div>
+        <div>
+          <span>Volume</span>
+          <strong>{formatVolume(market.volume)}</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SimilarMarketsSection({
+  market,
+  markets,
+}: {
+  market: Market;
+  markets: Market[];
+}) {
+  if (markets.length === 0) return null;
+
+  return (
+    <section className="similar-markets-section">
+      <div className="similar-markets-head">
+        <div>
+          <p className="similar-markets-kicker">More in this category</p>
+          <h2>Similar {market.category} markets</h2>
+        </div>
+      </div>
+
+      <div className="similar-markets-grid">
+        {markets.map((item) => (
+          <a key={item.id} href={`/edge/market/${item.id}`} className="similar-market-card">
+            <div className="similar-market-card-head">
+              <span className={`exchange-tag ${item.exchange === "kalshi" ? "kalshi" : "poly"}`}>
+                {item.exchange === "kalshi" ? "Kalshi" : "Polymarket"}
+              </span>
+              <span className="similar-market-expiry">
+                {new Date(item.expiresAt).toLocaleDateString()}
+              </span>
+            </div>
+            <p className="similar-market-title">{item.title}</p>
+            <p className="similar-market-event">{item.event}</p>
+            <div className="similar-market-prices">
+              <span className="yes">YES {formatPrice(item.yesPrice)}</span>
+              <span className="no">NO {formatPrice(item.noPrice)}</span>
+            </div>
+            <div className="similar-market-foot">
+              <span>Vol {formatVolume(item.volume)}</span>
+              <span>Open market</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function getSimilarMarketsForDetail(market: Market): Promise<Market[]> {
+  if (market.exchange === "polymarket") {
+    try {
+      const live = await getLivePolymarketEdgeMarkets({
+        limit: 120,
+        category: market.category,
+        sort: "volume_desc",
+      });
+      return live.filter((item) => item.id !== market.id).slice(0, 8);
+    } catch {
+      return getMarkets(market.exchange, market.category)
+        .filter((item) => item.id !== market.id)
+        .slice(0, 8);
+    }
+  }
+
+  return getMarkets(market.exchange, market.category)
+    .filter((item) => item.id !== market.id)
+    .slice(0, 8);
 }
 
 export default async function MarketDetailPage({
@@ -186,7 +299,7 @@ export default async function MarketDetailPage({
 }) {
   const { id } = await params;
   const [detail, connections] = await Promise.all([
-    Promise.resolve(getMarketDetail(id)),
+    getMarketDetail(id),
     getConnectionStatus(),
   ]);
 
@@ -195,6 +308,7 @@ export default async function MarketDetailPage({
   }
 
   const { market, positions, sentiment, news, priceHistory } = detail;
+  const similarMarkets = await getSimilarMarketsForDetail(market);
 
   return (
     <>
@@ -203,34 +317,46 @@ export default async function MarketDetailPage({
         <div className="detail-main">
           <BackLink />
 
-          <div className="detail-hero">
-            <h1>{market.title}</h1>
-            <div className="detail-meta">
-              <span className={`exchange-tag ${market.exchange === "kalshi" ? "kalshi" : "poly"}`}>
-                {market.exchange === "kalshi" ? "Kalshi" : "Polymarket"}
-              </span>
-              <span>{market.event}</span>
-              <span>{market.category}</span>
-              <span>Vol: {formatVolume(market.volume)}</span>
-              <span>Expires: {new Date(market.expiresAt).toLocaleDateString()}</span>
+          <div className="market-top-grid">
+            <div className="market-hero-card">
+              <p className="market-hero-kicker">Prediction Market</p>
+              <h1 className="market-headline">{market.title}</h1>
+              <div className="market-hero-chips">
+                <span className={`exchange-tag ${market.exchange === "kalshi" ? "kalshi" : "poly"}`}>
+                  {market.exchange === "kalshi" ? "Kalshi" : "Polymarket"}
+                </span>
+                <span className="market-chip">{market.event}</span>
+                <span className="market-chip">{market.category}</span>
+                <span className="market-chip">Expires {new Date(market.expiresAt).toLocaleDateString()}</span>
+              </div>
+              <div className="market-hero-meta">
+                <div>
+                  <span>Current YES</span>
+                  <strong>{formatPrice(market.yesPrice)}</strong>
+                </div>
+                <div>
+                  <span>Current NO</span>
+                  <strong>{formatPrice(market.noPrice)}</strong>
+                </div>
+                <div>
+                  <span>Total Volume</span>
+                  <strong>{formatVolume(market.volume)}</strong>
+                </div>
+              </div>
+              {market.externalUrl && (
+                <a href={market.externalUrl} target="_blank" rel="noreferrer" className="market-source-link">
+                  View resolution source
+                </a>
+              )}
             </div>
+
+            <OutcomeSummaryPanel market={market} />
           </div>
 
-          <div className="price-header">
-            <div className="price-block">
-              <span className="price-block-label">Yes</span>
-              <span className="price-block-value yes">{formatPrice(market.yesPrice)}</span>
-            </div>
-            <div className="price-block">
-              <span className="price-block-label">No</span>
-              <span className="price-block-value no">{formatPrice(market.noPrice)}</span>
-            </div>
-          </div>
-
-          <PriceChart priceHistory={priceHistory} />
+          <MarketPricePanel market={market} priceHistory={priceHistory} />
 
           <div className="positions-section">
-            <h2>Your Positions</h2>
+            <h2>Your execution</h2>
             <div className="positions-grid">
               <PositionCard position={positions.kalshi} exchange="Kalshi" />
               <PositionCard position={positions.polymarket} exchange="Polymarket" />
@@ -250,11 +376,25 @@ export default async function MarketDetailPage({
               </div>
             )}
           </div>
+
+          <SimilarMarketsSection market={market} markets={similarMarkets} />
         </div>
 
         <aside className="detail-sidebar">
+          <MarketDetailsPanel market={market} />
           <SentimentPanel sentiment={sentiment} />
           <NewsPanel news={news} />
+          <BacktestChat
+            market={{
+              id: market.id,
+              title: market.title,
+              category: market.category,
+              yesPrice: market.yesPrice,
+              noPrice: market.noPrice,
+              volume: market.volume,
+              expiresAt: market.expiresAt,
+            }}
+          />
         </aside>
       </div>
     </>
