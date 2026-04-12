@@ -1,5 +1,8 @@
 import type { Exchange, Market } from "./markets";
-import { getMarkets } from "./markets";
+import { getMarkets, inferCategoryFromText } from "./markets";
+import { getLivePolymarketEdgeMarkets } from "./live-polymarket";
+import { fetchMarketNews, fetchMarketSentiment } from "@/modules/ingestion/perplexity";
+import { marketNewsPrompt, marketSentimentPrompt } from "@/modules/ingestion/prompts";
 
 // --- Position types ---
 
@@ -391,17 +394,94 @@ function getStubPriceHistory(): PricePoint[] {
   ];
 }
 
-export function getMarketDetail(marketId: string): MarketDetail | null {
+async function getLiveNews(market: Market): Promise<NewsArticle[]> {
+  if (!process.env.PERPLEXITY_API_KEY) {
+    return getStubNews(market.category);
+  }
+
+  try {
+    const prompt = marketNewsPrompt(market.title, market.category);
+    const articles = await fetchMarketNews(market.title, market.category, prompt);
+    return articles.map((a, i) => ({
+      id: `pplx-${i}`,
+      title: a.title,
+      source: a.source,
+      url: a.url,
+      publishedAt: a.publishedAt,
+      sentiment: a.sentiment,
+      snippet: a.snippet,
+    }));
+  } catch {
+    return getStubNews(market.category);
+  }
+}
+
+async function getLiveSentiment(market: Market): Promise<SentimentData> {
+  if (!process.env.PERPLEXITY_API_KEY) {
+    return getStubSentiment(market.id);
+  }
+
+  try {
+    const prompt = marketSentimentPrompt(market.title);
+    const result = await fetchMarketSentiment(market.title, prompt);
+    return {
+      score: result.score,
+      label: result.label,
+      confidence: Math.abs(result.score) * 0.8 + 0.2, // convert score magnitude to confidence
+      sources: result.sources.map((s) => ({
+        source: s.name.toLowerCase() as SentimentSource,
+        score: s.sentiment === "bullish" ? 0.3 : s.sentiment === "bearish" ? -0.3 : 0,
+        sampleSize: 0,
+      })),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch {
+    return getStubSentiment(market.id);
+  }
+}
+
+async function getLivePolymarketById(marketId: string): Promise<Market | null> {
+  try {
+    const liveMarkets = await getLivePolymarketEdgeMarkets({ limit: 200 });
+    const normalizedId = marketId.startsWith("poly-") ? marketId : `poly-${marketId}`;
+    const match = liveMarkets.find((market) => market.id === normalizedId);
+    if (!match) return null;
+    return {
+      ...match,
+      category: inferCategoryFromText(`${match.title} ${match.event} ${match.category}`),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveMarket(marketId: string): Promise<Market | null> {
   const allMarkets = getMarkets();
-  const market = allMarkets.find((m) => m.id === marketId);
+  const fromStub = allMarkets.find((market) => market.id === marketId);
+  if (fromStub) return fromStub;
+
+  if (marketId.startsWith("poly-")) {
+    return getLivePolymarketById(marketId);
+  }
+
+  return null;
+}
+
+export async function getMarketDetail(marketId: string): Promise<MarketDetail | null> {
+  const market = await resolveMarket(marketId);
 
   if (!market) return null;
+
+  const [news, sentiment] = await Promise.all([
+    getLiveNews(market),
+    getLiveSentiment(market),
+  ]);
 
   return {
     market,
     positions: getStubPositions(marketId),
-    sentiment: getStubSentiment(marketId),
-    news: getStubNews(market.category),
+    sentiment,
+    news,
     priceHistory: getStubPriceHistory(),
   };
 }

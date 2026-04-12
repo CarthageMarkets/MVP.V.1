@@ -274,3 +274,31 @@ export function sortMarkets(markets: Market[], sort: MarketSort): Market[] {
       return copy.sort((a, b) => b.volume - a.volume);
   }
 }
+
+export function inferCategoryFromText(input: string): MarketCategory {
+  const text = input.toLowerCase();
+
+  if (/(election|president|senate|congress|governor|vote|campaign|poll)/.test(text)) {
+    return "Politics";
+  }
+  if (/(fed|fomc|inflation|cpi|gdp|recession|tariff|jobs|unemployment|rate)/.test(text)) {
+    return "Economics";
+  }
+  if (/(bitcoin|btc|ethereum|eth|crypto|solana|token|defi|blockchain)/.test(text)) {
+    return "Crypto";
+  }
+  if (/(nba|nfl|mlb|nhl|finals|playoff|championship|match|team|world cup)/.test(text)) {
+    return "Sports";
+  }
+  if (/(climate|temperature|hurricane|wildfire|emission|carbon|renewable|warming)/.test(text)) {
+    return "Climate";
+  }
+  if (/(ai|agi|openai|anthropic|google|meta|apple|tesla|chip|semiconductor|software)/.test(text)) {
+    return "Tech";
+  }
+  if (/(war|ukraine|russia|china|taiwan|nato|israel|iran|sanction|ceasefire)/.test(text)) {
+    return "Geopolitics";
+  }
+
+  return "Politics";
+}
