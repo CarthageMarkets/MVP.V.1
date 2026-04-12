@@ -1,6 +1,5 @@
 import { Header } from "@/components/ui/header";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
-import { ConnectForms } from "@/components/ui/connect-forms";
 
 export default async function SettingsPage() {
   const status = await getConnectionStatus();
@@ -19,10 +18,18 @@ export default async function SettingsPage() {
 
           <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Connect Exchanges</h1>
           <p className="text-secondary" style={{ fontSize: 14, marginBottom: 32 }}>
-            Link your prediction market accounts to see real positions, live market data, and cross-venue analytics from both Kalshi and Polymarket.
+            This build is currently Polymarket-first. Live market ingestion is enabled by default for Polymarket.
           </p>
-
-          <ConnectForms connected={status.dome} />
+          <div className="settings-card">
+            <div className="status-row">
+              <span>Polymarket</span>
+              <span className="badge success">Live</span>
+            </div>
+            <div className="status-row">
+              <span>Kalshi</span>
+              <span className="badge warn">Not connected</span>
+            </div>
+          </div>
         </div>
       </div>
     </>
