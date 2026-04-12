@@ -182,3 +182,139 @@ export async function testPolymarketConnection(creds: PolymarketCredentials): Pr
     return false;
   }
 }
+
+// --- Dashboard feed (Polymarket-only list for Screen 1) ---
+
+export type PolymarketDashboardMarket = {
+  id: string;
+  slug: string;
+  question: string;
+  eventTitle: string;
+  eventSlug: string;
+  endDate: string | null;
+  yesPrice: number | null;
+  noPrice: number | null;
+  volume24hr: number | null;
+  volume: number | null;
+  image: string | null;
+  active: boolean;
+  closed: boolean;
+};
+
+type GammaDashboardMarket = {
+  id?: string | number;
+  slug?: string;
+  question?: string;
+  endDate?: string;
+  outcomes?: string | string[];
+  outcomePrices?: string | string[];
+  volume24hr?: number;
+  volume?: number | string;
+  image?: string;
+  active?: boolean;
+  closed?: boolean;
+};
+
+type GammaDashboardEvent = {
+  title?: string;
+  slug?: string;
+  markets?: GammaDashboardMarket[];
+};
+
+function parseGammaStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item));
+  }
+
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item));
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
+}
+
+function parseGammaNumberArray(value: unknown): number[] {
+  return parseGammaStringArray(value)
+    .map((item) => Number(item))
+    .filter((item) => Number.isFinite(item));
+}
+
+function outcomePrice(
+  outcomes: string[],
+  prices: number[],
+  name: "Yes" | "No"
+): number | null {
+  const idx = outcomes.findIndex((item) => item.toLowerCase() === name.toLowerCase());
+  if (idx < 0) return null;
+  const price = prices[idx];
+  return Number.isFinite(price) ? price : null;
+}
+
+function toDashboardMarket(
+  event: GammaDashboardEvent,
+  market: GammaDashboardMarket
+): PolymarketDashboardMarket {
+  const outcomes = parseGammaStringArray(market.outcomes);
+  const prices = parseGammaNumberArray(market.outcomePrices);
+
+  return {
+    id: String(market.id ?? "unknown"),
+    slug: market.slug ?? "",
+    question: market.question ?? "Untitled market",
+    eventTitle: event.title ?? "Untitled event",
+    eventSlug: event.slug ?? "",
+    endDate: market.endDate ?? null,
+    yesPrice: outcomePrice(outcomes, prices, "Yes"),
+    noPrice: outcomePrice(outcomes, prices, "No"),
+    volume24hr: Number.isFinite(market.volume24hr) ? Number(market.volume24hr) : null,
+    volume: Number.isFinite(Number(market.volume)) ? Number(market.volume) : null,
+    image: market.image ?? null,
+    active: Boolean(market.active),
+    closed: Boolean(market.closed),
+  };
+}
+
+export async function fetchPolymarketMarkets(
+  options: { limit?: number; offset?: number } = {},
+  fetchImpl: typeof fetch = fetch
+): Promise<PolymarketDashboardMarket[]> {
+  const limit = options.limit ?? 25;
+  const offset = options.offset ?? 0;
+
+  const url = new URL(`${GAMMA_BASE}/events`);
+  url.searchParams.set("active", "true");
+  url.searchParams.set("closed", "false");
+  url.searchParams.set("order", "volume_24hr");
+  url.searchParams.set("ascending", "false");
+  url.searchParams.set("limit", String(limit));
+  url.searchParams.set("offset", String(offset));
+
+  const response = await fetchImpl(url, {
+    headers: {
+      Accept: "application/json",
+    },
+    next: { revalidate: 60 },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Polymarket fetch failed: ${response.status}`);
+  }
+
+  const events = (await response.json()) as GammaDashboardEvent[];
+  if (!Array.isArray(events)) {
+    throw new Error("Unexpected Polymarket response shape");
+  }
+
+  return events
+    .flatMap((event) => (event.markets ?? []).map((market) => toDashboardMarket(event, market)))
+    .filter((market) => market.active && !market.closed)
+    .slice(0, limit);
+}
