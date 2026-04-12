@@ -27,6 +27,14 @@ export type Market = {
   live?: boolean;
 };
 
+export type MarketSort =
+  | "volume_desc"
+  | "volume_asc"
+  | "end_soon"
+  | "end_late"
+  | "yes_desc"
+  | "yes_asc";
+
 const kalshiMarkets: Market[] = [
   {
     id: "k-001",
@@ -226,7 +234,7 @@ export function getMarkets(exchange?: Exchange, category?: MarketCategory): Mark
     markets = markets.filter((m) => m.category === category);
   }
 
-  return markets.sort((a, b) => b.volume - a.volume);
+  return sortMarkets(markets, "volume_desc");
 }
 
 export function getCategories(): MarketCategory[] {
@@ -241,4 +249,28 @@ export function formatVolume(volume: number): string {
 
 export function formatPrice(price: number): string {
   return `${(price * 100).toFixed(0)}¢`;
+}
+
+function timeValue(iso: string): number {
+  const value = new Date(iso).getTime();
+  return Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER;
+}
+
+export function sortMarkets(markets: Market[], sort: MarketSort): Market[] {
+  const copy = [...markets];
+  switch (sort) {
+    case "volume_asc":
+      return copy.sort((a, b) => a.volume - b.volume);
+    case "end_soon":
+      return copy.sort((a, b) => timeValue(a.expiresAt) - timeValue(b.expiresAt));
+    case "end_late":
+      return copy.sort((a, b) => timeValue(b.expiresAt) - timeValue(a.expiresAt));
+    case "yes_desc":
+      return copy.sort((a, b) => b.yesPrice - a.yesPrice);
+    case "yes_asc":
+      return copy.sort((a, b) => a.yesPrice - b.yesPrice);
+    case "volume_desc":
+    default:
+      return copy.sort((a, b) => b.volume - a.volume);
+  }
 }

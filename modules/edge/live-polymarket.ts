@@ -1,4 +1,9 @@
-import type { Market, MarketCategory } from "@/modules/edge/markets";
+import {
+  type Market,
+  type MarketCategory,
+  type MarketSort,
+  sortMarkets,
+} from "@/modules/edge/markets";
 
 type GammaMarket = {
   id?: string | number;
@@ -94,9 +99,18 @@ export function mapDashboardPolymarketToEdgeMarket(market: GammaMarket): Market 
 }
 
 export async function getLivePolymarketEdgeMarkets(
-  options: { limit?: number; category?: MarketCategory | null } = {}
+  options: {
+    limit?: number;
+    category?: MarketCategory | null;
+    sort?: MarketSort;
+    minVolume?: number;
+    query?: string | null;
+  } = {}
 ): Promise<Market[]> {
   const limit = options.limit ?? 80;
+  const queryText = (options.query ?? "").trim().toLowerCase();
+  const minVolume = options.minVolume ?? 0;
+  const sort = options.sort ?? "volume_desc";
   const url = new URL("https://gamma-api.polymarket.com/markets");
   url.searchParams.set("active", "true");
   url.searchParams.set("closed", "false");
@@ -120,11 +134,21 @@ export async function getLivePolymarketEdgeMarkets(
     throw new Error("Unexpected Polymarket edge response shape");
   }
 
-  const mapped = source
+  let mapped = source
     .map(mapDashboardPolymarketToEdgeMarket)
     .filter((item) => item.status === "open")
-    .sort((a, b) => b.volume - a.volume);
+    .filter((item) => item.volume >= minVolume);
 
-  if (!options.category) return mapped;
-  return mapped.filter((item) => item.category === options.category);
+  if (queryText) {
+    mapped = mapped.filter((item) => {
+      const text = `${item.title} ${item.event} ${item.ticker}`.toLowerCase();
+      return text.includes(queryText);
+    });
+  }
+
+  if (options.category) {
+    mapped = mapped.filter((item) => item.category === options.category);
+  }
+
+  return sortMarkets(mapped, sort);
 }
