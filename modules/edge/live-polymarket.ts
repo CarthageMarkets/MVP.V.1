@@ -22,14 +22,30 @@ type GammaMarket = {
   closed?: boolean;
 };
 
+function categoryFromSource(sourceCategory: string | null | undefined): MarketCategory | null {
+  if (!sourceCategory) return null;
+  const value = sourceCategory.toLowerCase();
+
+  if (value.includes("sport")) return "Sports";
+  if (value.includes("politic")) return "Politics";
+  if (value.includes("econom")) return "Economics";
+  if (value.includes("crypto")) return "Crypto";
+  if (value.includes("climate")) return "Climate";
+  if (value.includes("tech")) return "Tech";
+  if (value.includes("geopolit")) return "Geopolitics";
+
+  return null;
+}
+
 function inferCategory(text: string): MarketCategory {
   const value = text.toLowerCase();
-  if (value.includes("bitcoin") || value.includes("eth") || value.includes("crypto")) return "Crypto";
-  if (value.includes("nba") || value.includes("nfl") || value.includes("soccer") || value.includes("mlb")) return "Sports";
-  if (value.includes("climate") || value.includes("temperature")) return "Climate";
-  if (value.includes("ai") || value.includes("tech") || value.includes("openai")) return "Tech";
-  if (value.includes("fed") || value.includes("rate") || value.includes("inflation") || value.includes("gdp")) return "Economics";
-  if (value.includes("war") || value.includes("ukraine") || value.includes("china") || value.includes("taiwan")) return "Geopolitics";
+  if (/(bitcoin|btc|ethereum|eth|solana|crypto|token|defi|blockchain)/.test(value)) return "Crypto";
+  if (/(nba|nfl|mlb|nhl|soccer|football|fifa|uefa|world cup|champions league|premier league|laliga|serie a|bundesliga|tennis|golf|baseball|basketball|hockey|cricket|ufc|mma|boxing|olympics|formula 1|f1|grand prix)/.test(value)) return "Sports";
+  if (/(climate|temperature|hurricane|wildfire|emission|carbon|renewable|warming)/.test(value)) return "Climate";
+  if (/(ai|agi|tech|openai|anthropic|google|meta|apple|tesla|chip|semiconductor|software)/.test(value)) return "Tech";
+  if (/(fed|fomc|interest rate|inflation|cpi|gdp|recession|tariff|jobs|unemployment)/.test(value)) return "Economics";
+  if (/(war|conflict|ceasefire|sanction|nato|ukraine|russia|china|taiwan|israel|iran|gaza)/.test(value)) return "Geopolitics";
+  if (/(election|president|prime minister|parliament|senate|congress|governor|vote|campaign|poll|referendum|mayor)/.test(value)) return "Politics";
   return "Politics";
 }
 
@@ -78,13 +94,14 @@ export function mapDashboardPolymarketToEdgeMarket(market: GammaMarket): Market 
   const eventSlug = market.eventSlug ?? market.events?.[0]?.slug ?? "";
   const eventTitle = market.events?.[0]?.title ?? (eventSlug || "Polymarket Event");
   const classificationText = `${market.question ?? ""} ${eventTitle}`;
+  const mappedSourceCategory = categoryFromSource(market.category);
 
   return {
     id: `poly-${String(market.id ?? "unknown")}`,
     ticker: market.slug || String(market.id ?? "unknown"),
     title: market.question ?? "Untitled Market",
     event: eventTitle,
-    category: inferCategory(`${classificationText} ${market.category ?? ""}`),
+    category: mappedSourceCategory ?? inferCategory(`${classificationText} ${market.category ?? ""}`),
     exchange: "polymarket",
     yesPrice,
     noPrice,
@@ -104,12 +121,14 @@ export async function getLivePolymarketEdgeMarkets(
     category?: MarketCategory | null;
     sort?: MarketSort;
     minVolume?: number;
+    maxVolume?: number | null;
     query?: string | null;
   } = {}
 ): Promise<Market[]> {
   const limit = options.limit ?? 80;
   const queryText = (options.query ?? "").trim().toLowerCase();
   const minVolume = options.minVolume ?? 0;
+  const maxVolume = options.maxVolume ?? null;
   const sort = options.sort ?? "volume_desc";
   const url = new URL("https://gamma-api.polymarket.com/markets");
   url.searchParams.set("active", "true");
@@ -138,6 +157,10 @@ export async function getLivePolymarketEdgeMarkets(
     .map(mapDashboardPolymarketToEdgeMarket)
     .filter((item) => item.status === "open")
     .filter((item) => item.volume >= minVolume);
+
+  if (maxVolume !== null) {
+    mapped = mapped.filter((item) => item.volume <= maxVolume);
+  }
 
   if (queryText) {
     mapped = mapped.filter((item) => {

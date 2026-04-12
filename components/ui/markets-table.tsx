@@ -11,6 +11,7 @@ type FilterState = {
   category: MarketCategory | null;
   sort: MarketSort;
   minVolume: number;
+  maxVolume: number | null;
   query: string;
 };
 
@@ -20,6 +21,7 @@ function edgeHref(state: FilterState): string {
   if (state.category) params.set("category", state.category);
   if (state.sort !== "volume_desc") params.set("sort", state.sort);
   if (state.minVolume > 0) params.set("minVolume", String(state.minVolume));
+  if (state.maxVolume !== null) params.set("maxVolume", String(state.maxVolume));
   if (state.query.trim()) params.set("q", state.query.trim());
   return `/edge?${params.toString()}`;
 }
@@ -68,17 +70,25 @@ function MarketsControls({ state }: { state: FilterState }) {
         <option value="yes_asc">Sort: Yes Price (Low)</option>
       </select>
 
-      <select
+      <input
         name="minVolume"
-        defaultValue={String(state.minVolume)}
+        type="number"
+        min={0}
+        step={1000}
+        defaultValue={state.minVolume > 0 ? String(state.minVolume) : ""}
+        placeholder="Min volume ($)"
         className="category-pill"
-      >
-        <option value="0">Volume: All</option>
-        <option value="100000">Volume: $100K+</option>
-        <option value="1000000">Volume: $1M+</option>
-        <option value="5000000">Volume: $5M+</option>
-        <option value="10000000">Volume: $10M+</option>
-      </select>
+      />
+
+      <input
+        name="maxVolume"
+        type="number"
+        min={0}
+        step={1000}
+        defaultValue={state.maxVolume !== null ? String(state.maxVolume) : ""}
+        placeholder="Max volume ($)"
+        className="category-pill"
+      />
 
       <input
         name="q"
@@ -105,6 +115,7 @@ export function MarketsTable({
   activeExchange,
   activeSort,
   minVolume,
+  maxVolume,
   query,
 }: {
   markets: Market[];
@@ -112,6 +123,7 @@ export function MarketsTable({
   activeExchange: Exchange;
   activeSort: MarketSort;
   minVolume: number;
+  maxVolume: number | null;
   query: string;
 }) {
   const state: FilterState = {
@@ -119,6 +131,7 @@ export function MarketsTable({
     category: activeCategory,
     sort: activeSort,
     minVolume,
+    maxVolume,
     query,
   };
 
