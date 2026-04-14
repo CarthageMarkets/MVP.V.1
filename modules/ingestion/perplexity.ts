@@ -43,6 +43,7 @@ export async function queryPerplexity(
     systemPrompt?: string;
     temperature?: number;
     returnCitations?: boolean;
+    searchDomainFilter?: string[];
   } = {}
 ): Promise<PerplexityResponse> {
   const model = options.model ?? "sonar";
@@ -59,6 +60,9 @@ export async function queryPerplexity(
     temperature: options.temperature ?? 0.2,
     return_citations: options.returnCitations ?? true,
   };
+  if (Array.isArray(options.searchDomainFilter) && options.searchDomainFilter.length > 0) {
+    body.search_domain_filter = options.searchDomainFilter;
+  }
 
   const res = await fetch(`${PERPLEXITY_BASE}/chat/completions`, {
     method: "POST",
@@ -87,48 +91,75 @@ export async function queryPerplexity(
 
 // --- Structured fetchers ---
 
+export type FetchMarketNewsOptions = {
+  domains?: string[];
+  systemPromptOverride?: string;
+};
+
+export type FetchMarketNewsResult = {
+  articles: PerplexityNewsItem[];
+  citations: PerplexityCitation[];
+  pulledAt: string;
+};
+
 export async function fetchMarketNews(
   marketTitle: string,
   category: string,
-  prompt: string
-): Promise<PerplexityNewsItem[]> {
-  const res = await queryPerplexity(prompt, {
-    model: "sonar",
-    systemPrompt: [
+  prompt: string,
+  options: FetchMarketNewsOptions = {}
+): Promise<FetchMarketNewsResult> {
+  const pulledAt = new Date().toISOString();
+  const systemPrompt =
+    options.systemPromptOverride ??
+    [
       "You are a financial news analyst for prediction markets.",
       "Return ONLY valid JSON — an array of objects with fields: title, source, url, snippet, sentiment (positive/negative/neutral), publishedAt (ISO string).",
       "Return 3-5 articles. No markdown, no explanation, just the JSON array.",
-    ].join(" "),
+      `Category context: ${category}.`,
+    ].join(" ");
+
+  const res = await queryPerplexity(prompt, {
+    model: "sonar",
+    systemPrompt,
     temperature: 0.1,
     returnCitations: true,
+    searchDomainFilter: options.domains,
   });
 
   try {
     // Extract JSON array from response (handle potential markdown wrapping)
     const raw = res.content.replace(/```json?\n?/g, "").replace(/```/g, "").trim();
     const articles = JSON.parse(raw) as PerplexityNewsItem[];
-    return articles.map((a) => ({
-      title: a.title || marketTitle,
-      source: a.source || "Unknown",
-      url: a.url || "#",
-      snippet: a.snippet || "",
-      sentiment: (["positive", "negative", "neutral"].includes(a.sentiment)
-        ? a.sentiment
-        : "neutral") as PerplexityNewsItem["sentiment"],
-      publishedAt: a.publishedAt || new Date().toISOString(),
-    }));
+    return {
+      pulledAt,
+      citations: res.citations,
+      articles: articles.map((a) => ({
+        title: a.title || marketTitle,
+        source: a.source || "Unknown",
+        url: a.url || "#",
+        snippet: a.snippet || "",
+        sentiment: (["positive", "negative", "neutral"].includes(a.sentiment)
+          ? a.sentiment
+          : "neutral") as PerplexityNewsItem["sentiment"],
+        publishedAt: a.publishedAt || pulledAt,
+      })),
+    };
   } catch {
     // Fallback: return a single item from the raw response
-    return [
-      {
-        title: `Latest on: ${marketTitle}`,
-        source: "Perplexity",
-        url: res.citations[0]?.url ?? "#",
-        snippet: res.content.slice(0, 200),
-        sentiment: "neutral",
-        publishedAt: new Date().toISOString(),
-      },
-    ];
+    return {
+      pulledAt,
+      citations: res.citations,
+      articles: [
+        {
+          title: `Latest on: ${marketTitle}`,
+          source: "Perplexity",
+          url: res.citations[0]?.url ?? "#",
+          snippet: res.content.slice(0, 200),
+          sentiment: "neutral",
+          publishedAt: pulledAt,
+        },
+      ],
+    };
   }
 }
 

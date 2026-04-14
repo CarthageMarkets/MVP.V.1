@@ -1,12 +1,16 @@
 import { notFound } from "next/navigation";
 import { Header } from "@/components/ui/header";
 import { BacktestChat } from "@/components/ui/backtest-chat";
+import { MarketNewsPanel } from "@/components/ui/market-news-panel";
 import { MarketPricePanel } from "@/components/ui/market-price-panel";
 import { getMarketDetail } from "@/modules/edge/market-detail";
 import { formatPrice, formatVolume, getMarkets, type Market } from "@/modules/edge/markets";
 import { getLivePolymarketEdgeMarkets } from "@/modules/edge/live-polymarket";
+import { getCachedNews } from "@/modules/edge/news-cache";
+import type { MarketNewsSuccessResponse } from "@/modules/edge/market-news";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
-import type { UserPosition, SentimentData, NewsArticle } from "@/modules/edge/market-detail";
+import { resolveNewsCategoryConfig } from "@/modules/ingestion/news-config";
+import type { UserPosition, SentimentData } from "@/modules/edge/market-detail";
 
 function BackLink() {
   return (
@@ -110,42 +114,6 @@ function SentimentPanel({ sentiment }: { sentiment: SentimentData }) {
       <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
         Updated {new Date(sentiment.updatedAt).toLocaleTimeString()}
       </p>
-    </div>
-  );
-}
-
-function NewsPanel({ news }: { news: NewsArticle[] }) {
-  function timeAgo(publishedAt: string): string {
-    const diff = Date.now() - new Date(publishedAt).getTime();
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    if (hours < 1) return "< 1h ago";
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.floor(hours / 24)}d ago`;
-  }
-
-  return (
-    <div className="news-section">
-      <h3>Related News</h3>
-      <div className="news-list">
-        {news.map((article) => (
-          <div key={article.id} className="news-item">
-            <div className="news-item-header">
-              <span className="news-source">
-                <span className={`news-sentiment-dot ${article.sentiment}`} />
-                {article.source}
-              </span>
-              <span className="news-time">{timeAgo(article.publishedAt)}</span>
-            </div>
-            <p className="news-title">{article.title}</p>
-            <p className="news-snippet">{article.snippet}</p>
-            {article.url && article.url !== "#" && (
-              <a href={article.url} target="_blank" rel="noreferrer" className="news-link">
-                Open source
-              </a>
-            )}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -307,8 +275,40 @@ export default async function MarketDetailPage({
     notFound();
   }
 
-  const { market, positions, sentiment, news, priceHistory } = detail;
+  const { market, positions, sentiment, priceHistory } = detail;
   const similarMarkets = await getSimilarMarketsForDetail(market);
+  const { categoryKey, config } = resolveNewsCategoryConfig(market.category);
+  const sourcePolicy = {
+    provider: "perplexity" as const,
+    categoryKey,
+    domains: config.domains,
+  };
+
+  const initialNewsData: MarketNewsSuccessResponse | null = !process.env.PERPLEXITY_API_KEY
+    ? {
+        ok: true,
+        state: "needs_setup",
+        articles: [],
+        pulledAt: null,
+        expiresAt: null,
+        ttlMinutes: null,
+        sourcePolicy,
+        message: "News is not configured. Add PERPLEXITY_API_KEY in environment settings.",
+      }
+    : (() => {
+        const cached = getCachedNews(market.id);
+        if (!cached) return null;
+
+        return {
+          ok: true,
+          state: "cached",
+          articles: cached.articles,
+          pulledAt: cached.pulledAt,
+          expiresAt: cached.expiresAt,
+          ttlMinutes: config.cacheTtlMinutes,
+          sourcePolicy,
+        };
+      })();
 
   return (
     <>
@@ -383,7 +383,7 @@ export default async function MarketDetailPage({
         <aside className="detail-sidebar">
           <MarketDetailsPanel market={market} />
           <SentimentPanel sentiment={sentiment} />
-          <NewsPanel news={news} />
+          <MarketNewsPanel marketId={market.id} initialData={initialNewsData} />
           <BacktestChat
             market={{
               id: market.id,
