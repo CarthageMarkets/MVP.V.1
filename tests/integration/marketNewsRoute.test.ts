@@ -11,16 +11,18 @@ const MARKET_ID = "k-001";
 beforeEach(() => {
   invalidateMarketNews(MARKET_ID);
   delete process.env.PERPLEXITY_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
 });
 
 afterEach(() => {
   invalidateMarketNews(MARKET_ID);
   delete process.env.PERPLEXITY_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
   vi.restoreAllMocks();
 });
 
 describe("GET /api/edge/market-news", () => {
-  it("returns needs_setup when PERPLEXITY_API_KEY is missing", async () => {
+  it("returns needs_setup when no provider key is configured", async () => {
     const response = await GET(
       new Request(`http://localhost/api/edge/market-news?marketId=${MARKET_ID}&force=0`)
     );
@@ -38,6 +40,7 @@ describe("GET /api/edge/market-news", () => {
 
     const fetchSpy = vi.spyOn(perplexity, "fetchMarketNews").mockResolvedValue({
       pulledAt: nowIso,
+      provider: "perplexity",
       citations: [],
       articles: [
         {
@@ -89,6 +92,7 @@ describe("GET /api/edge/market-news", () => {
     const fetchSpy = vi.spyOn(perplexity, "fetchMarketNews");
     fetchSpy.mockResolvedValueOnce({
       pulledAt: firstPulledAt,
+      provider: "perplexity",
       citations: [],
       articles: [
         {
@@ -103,6 +107,7 @@ describe("GET /api/edge/market-news", () => {
     });
     fetchSpy.mockResolvedValueOnce({
       pulledAt: secondPulledAt,
+      provider: "perplexity",
       citations: [],
       articles: [
         {
@@ -133,6 +138,7 @@ describe("GET /api/edge/market-news", () => {
     setCachedNews({
       marketId: MARKET_ID,
       categoryKey: "finance",
+      provider: "perplexity",
       pulledAt: "2020-01-01T00:00:00.000Z",
       ttlMinutes: 1,
       articles: [
@@ -178,5 +184,39 @@ describe("GET /api/edge/market-news", () => {
     expect(response.status).toBe(404);
     expect(payload.ok).toBe(false);
     expect(payload.code).toBe("NOT_FOUND");
+  });
+
+  it("uses OpenRouter when Perplexity key is not present", async () => {
+    process.env.OPENROUTER_API_KEY = "openrouter-key";
+
+    const fetchSpy = vi.spyOn(perplexity, "fetchMarketNews").mockResolvedValue({
+      pulledAt: new Date().toISOString(),
+      provider: "openrouter",
+      citations: [],
+      articles: [
+        {
+          title: "OpenRouter article",
+          source: "OpenRouter",
+          url: "https://example.com/openrouter",
+          snippet: "OpenRouter fallback content",
+          sentiment: "neutral",
+          publishedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const response = await GET(
+      new Request(`http://localhost/api/edge/market-news?marketId=${MARKET_ID}&force=0`)
+    );
+    const payload = (await response.json()) as {
+      ok: boolean;
+      state?: string;
+      sourcePolicy?: { provider: string };
+    };
+
+    expect(payload.ok).toBe(true);
+    expect(payload.state).toBe("fresh");
+    expect(payload.sourcePolicy?.provider).toBe("openrouter");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });
