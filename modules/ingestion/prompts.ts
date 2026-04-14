@@ -1,12 +1,59 @@
 // --- News prompts ---
 
+const MARKET_QUERY_OVERRIDES: Array<{ pattern: RegExp; query: string }> = [
+  {
+    pattern: /iran(ian)?\s+regime|regime\s+fall\s+.*iran/i,
+    query:
+      "Latest developments in Iran: military operations, protests, sanctions, government stability, leadership changes, diplomatic negotiations",
+  },
+  {
+    pattern: /bitcoin|btc/i,
+    query:
+      "Latest Bitcoin developments: price movements, ETF flows, whale activity, macro risk, regulation, exchange incidents",
+  },
+];
+
+const CATEGORY_TOPIC_FOCUS: Record<string, string> = {
+  Politics: "elections, policy changes, polling shifts, leadership moves, legal rulings",
+  Economics: "inflation, central bank policy, labor data, GDP, fiscal policy, recession signals",
+  Crypto: "price drivers, ETF flows, regulation, exchange events, protocol updates, liquidity trends",
+  Sports: "injuries, lineup changes, suspensions, coaching changes, qualification scenarios, tournament updates",
+  Climate: "weather events, policy changes, emissions data, energy transition milestones",
+  Tech: "product launches, earnings, regulation, supply chain constraints, model releases",
+  Geopolitics: "military operations, protests, sanctions, diplomacy, leadership stability",
+};
+
+function normalizeMarketSubject(marketTitle: string): string {
+  return marketTitle
+    .replace(/\?/g, "")
+    .replace(/^(will|can|could|should|would|is|are|does|do|did)\s+/i, "")
+    .replace(/\b(by|before|after|on)\b\s+[^,.;]+$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function buildMarketTopicQuery(marketTitle: string, category: string): string {
+  for (const override of MARKET_QUERY_OVERRIDES) {
+    if (override.pattern.test(marketTitle)) {
+      return override.query;
+    }
+  }
+
+  const subject = normalizeMarketSubject(marketTitle) || marketTitle;
+  const focus = CATEGORY_TOPIC_FOCUS[category] ?? "key developments, material updates, and outcome-relevant events";
+
+  return `Latest developments related to ${subject}: ${focus}`;
+}
+
 export function marketNewsPrompt(marketTitle: string, category: string): string {
+  const topicQuery = buildMarketTopicQuery(marketTitle, category);
+
   return [
-    `Find the 3-5 most recent and relevant news articles about: "${marketTitle}".`,
-    `Category: ${category}.`,
-    `Focus on events from the last 48 hours that would directly affect the outcome of this prediction market.`,
-    `Include the source name, article title, a 1-2 sentence summary, and whether the sentiment is positive, negative, or neutral for the "Yes" outcome.`,
-    `Prioritize Reuters, AP, Bloomberg, WSJ, CNBC, Politico, CoinDesk, and other tier-1 sources.`,
+    `Prediction market context: "${marketTitle}" (category: ${category}).`,
+    `Search objective: ${topicQuery}.`,
+    "Do not search for or cite prediction market pages, betting odds pages, or articles about market pricing.",
+    "Return 3-5 real news articles from credible outlets.",
+    "For each item include: title, source, url, snippet, sentiment (positive/negative/neutral), publishedAt (ISO string).",
   ].join("\n");
 }
 

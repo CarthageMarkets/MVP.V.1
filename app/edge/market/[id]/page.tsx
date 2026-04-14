@@ -10,6 +10,7 @@ import { getCachedNews } from "@/modules/edge/news-cache";
 import type { MarketNewsSuccessResponse } from "@/modules/edge/market-news";
 import { getConnectionStatus } from "@/modules/ingestion/credentials";
 import { resolveNewsCategoryConfig } from "@/modules/ingestion/news-config";
+import { getPreferredAiProvider, hasAiProvider } from "@/modules/ingestion/perplexity";
 import type { UserPosition, SentimentData } from "@/modules/edge/market-detail";
 
 function BackLink() {
@@ -278,13 +279,15 @@ export default async function MarketDetailPage({
   const { market, positions, sentiment, priceHistory } = detail;
   const similarMarkets = await getSimilarMarketsForDetail(market);
   const { categoryKey, config } = resolveNewsCategoryConfig(market.category);
+  const preferredProvider = getPreferredAiProvider();
+  const sourceProvider: "perplexity" | "openrouter" | "none" = preferredProvider ?? "none";
   const sourcePolicy = {
-    provider: "perplexity" as const,
+    provider: sourceProvider,
     categoryKey,
     domains: config.domains,
   };
 
-  const initialNewsData: MarketNewsSuccessResponse | null = !process.env.PERPLEXITY_API_KEY
+  const initialNewsData: MarketNewsSuccessResponse | null = !hasAiProvider()
     ? {
         ok: true,
         state: "needs_setup",
@@ -293,7 +296,7 @@ export default async function MarketDetailPage({
         expiresAt: null,
         ttlMinutes: null,
         sourcePolicy,
-        message: "News is not configured. Add PERPLEXITY_API_KEY in environment settings.",
+        message: "News is not configured. Add PERPLEXITY_API_KEY or OPENROUTER_API_KEY in environment settings.",
       }
     : (() => {
         const cached = getCachedNews(market.id);
@@ -306,7 +309,10 @@ export default async function MarketDetailPage({
           pulledAt: cached.pulledAt,
           expiresAt: cached.expiresAt,
           ttlMinutes: config.cacheTtlMinutes,
-          sourcePolicy,
+          sourcePolicy: {
+            ...sourcePolicy,
+            provider: cached.provider,
+          },
         };
       })();
 

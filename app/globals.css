@@ -1383,6 +1383,34 @@ a:hover {
   line-height: 1.4;
 }
 
+.news-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.news-toggle {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.news-toggle.active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.news-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .news-empty-state,
 .news-error-state {
   padding: 10px 12px;
@@ -1408,7 +1436,21 @@ a:hover {
 .news-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.news-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.news-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .news-item {
@@ -1449,10 +1491,49 @@ a:hover {
   margin-bottom: 4px;
 }
 
+.news-title-link {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  margin-bottom: 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .news-snippet {
   font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.5;
+}
+
+.news-rank-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.news-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.news-inline-action {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .news-sentiment-dot {
@@ -1477,7 +1558,6 @@ a:hover {
 
 .news-link {
   display: inline-flex;
-  margin-top: 8px;
   font-size: 11px;
   font-weight: 600;
 }

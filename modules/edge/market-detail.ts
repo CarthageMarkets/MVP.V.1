@@ -1,7 +1,7 @@
 import type { Exchange, Market } from "./markets";
 import { getMarkets, inferCategoryFromText } from "./markets";
 import { getLivePolymarketEdgeMarkets } from "./live-polymarket";
-import { fetchMarketSentiment } from "@/modules/ingestion/perplexity";
+import { fetchMarketSentiment, hasAiProvider } from "@/modules/ingestion/perplexity";
 import { marketSentimentPrompt } from "@/modules/ingestion/prompts";
 
 // --- Position types ---
@@ -290,7 +290,7 @@ function getStubPriceHistory(): PricePoint[] {
 }
 
 async function getLiveSentiment(market: Market): Promise<SentimentData> {
-  if (!process.env.PERPLEXITY_API_KEY) {
+  if (!hasAiProvider()) {
     return getStubSentiment(market.id);
   }
 

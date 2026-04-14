@@ -13,6 +13,7 @@ describe("news cache", () => {
     setCachedNews({
       marketId,
       categoryKey: "finance",
+      provider: "perplexity",
       articles: [
         {
           id: "a-1",
@@ -39,6 +40,7 @@ describe("news cache", () => {
     setCachedNews({
       marketId,
       categoryKey: "politics",
+      provider: "perplexity",
       articles: [],
       pulledAt: "2020-01-01T00:00:00.000Z",
       ttlMinutes: 1,
@@ -53,6 +55,7 @@ describe("news cache", () => {
     setCachedNews({
       marketId,
       categoryKey: "sports",
+      provider: "perplexity",
       articles: [],
       ttlMinutes: 10,
     });

@@ -13,6 +13,8 @@ import type {
 import {
   fetchMarketNews,
   type FetchMarketNewsResult,
+  getPreferredAiProvider,
+  hasAiProvider,
 } from "@/modules/ingestion/perplexity";
 import { marketNewsPrompt } from "@/modules/ingestion/prompts";
 import { resolveNewsCategoryConfig } from "@/modules/ingestion/news-config";
@@ -86,13 +88,15 @@ export async function GET(request: Request) {
   }
 
   const { categoryKey, config } = resolveNewsCategoryConfig(market.category);
+  const preferredProvider = getPreferredAiProvider();
+  const sourceProvider: "perplexity" | "openrouter" | "none" = preferredProvider ?? "none";
   const sourcePolicy = {
-    provider: "perplexity" as const,
+    provider: sourceProvider,
     categoryKey,
     domains: config.domains,
   };
 
-  if (!process.env.PERPLEXITY_API_KEY) {
+  if (!hasAiProvider()) {
     const payload: MarketNewsSuccessResponse = {
       ok: true,
       state: "needs_setup",
@@ -101,7 +105,7 @@ export async function GET(request: Request) {
       expiresAt: null,
       ttlMinutes: null,
       sourcePolicy,
-      message: "News is not configured. Add PERPLEXITY_API_KEY in environment settings.",
+      message: "News is not configured. Add PERPLEXITY_API_KEY or OPENROUTER_API_KEY in environment settings.",
     };
     return jsonResponse(payload);
   }
@@ -116,7 +120,10 @@ export async function GET(request: Request) {
       pulledAt: cached.pulledAt,
       expiresAt: cached.expiresAt,
       ttlMinutes: config.cacheTtlMinutes,
-      sourcePolicy,
+      sourcePolicy: {
+        ...sourcePolicy,
+        provider: cached.provider,
+      },
     };
 
     return jsonResponse(payload);
@@ -133,6 +140,7 @@ export async function GET(request: Request) {
     const entry = setCachedNews({
       marketId: market.id,
       categoryKey,
+      provider: result.provider,
       articles,
       pulledAt: result.pulledAt,
       ttlMinutes: config.cacheTtlMinutes,
@@ -145,7 +153,10 @@ export async function GET(request: Request) {
       pulledAt: entry.pulledAt,
       expiresAt: entry.expiresAt,
       ttlMinutes: config.cacheTtlMinutes,
-      sourcePolicy,
+      sourcePolicy: {
+        ...sourcePolicy,
+        provider: result.provider,
+      },
     };
 
     return jsonResponse(payload);
@@ -160,7 +171,10 @@ export async function GET(request: Request) {
         pulledAt: stale.pulledAt,
         expiresAt: stale.expiresAt,
         ttlMinutes: config.cacheTtlMinutes,
-        sourcePolicy,
+        sourcePolicy: {
+          ...sourcePolicy,
+          provider: stale.provider,
+        },
         message: "Unable to pull fresh headlines right now. Showing the most recent cached update.",
       };
 
@@ -170,7 +184,7 @@ export async function GET(request: Request) {
     return errorResponse(
       "UPSTREAM_ERROR",
       "Unable to fetch market news right now.",
-      "Retry in a minute or check your Perplexity API key configuration.",
+      "Retry in a minute or check your AI provider API key configuration.",
       502
     );
   }

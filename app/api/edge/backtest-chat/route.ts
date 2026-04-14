@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { queryPerplexity, type PerplexityCitation } from "@/modules/ingestion/perplexity";
+import {
+  hasAiProvider,
+  queryPerplexity,
+  type PerplexityCitation,
+} from "@/modules/ingestion/perplexity";
 
 type BacktestRequest = {
   question?: string;
@@ -64,7 +68,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "market context is required" }, { status: 400 });
   }
 
-  if (!process.env.PERPLEXITY_API_KEY) {
+  if (!hasAiProvider()) {
     return NextResponse.json({
       ok: true,
       data: {
@@ -90,7 +94,7 @@ export async function POST(request: Request) {
       data: {
         answer: response.content,
         citations: response.citations,
-        source: "perplexity",
+        source: response.provider,
       },
     });
   } catch {

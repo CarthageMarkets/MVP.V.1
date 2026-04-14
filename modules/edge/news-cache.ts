@@ -1,9 +1,11 @@
 import type { NewsArticle } from "@/modules/edge/market-detail";
 import type { NewsCategoryKey } from "@/modules/ingestion/news-config";
+import type { AiProvider } from "@/modules/ingestion/perplexity";
 
 export type CachedMarketNews = {
   marketId: string;
   categoryKey: NewsCategoryKey;
+  provider: AiProvider;
   articles: NewsArticle[];
   pulledAt: string;
   expiresAt: string;
@@ -32,6 +34,7 @@ export function getCachedNewsIncludingStale(marketId: string): CachedMarketNews 
 export function setCachedNews(input: {
   marketId: string;
   categoryKey: NewsCategoryKey;
+  provider: AiProvider;
   articles: NewsArticle[];
   pulledAt?: string;
   ttlMinutes: number;
@@ -44,6 +47,7 @@ export function setCachedNews(input: {
   const entry: CachedMarketNews = {
     marketId: input.marketId,
     categoryKey: input.categoryKey,
+    provider: input.provider,
     articles: input.articles,
     pulledAt: new Date(safePulledAtMs).toISOString(),
     expiresAt: new Date(safePulledAtMs + ttlMs).toISOString(),

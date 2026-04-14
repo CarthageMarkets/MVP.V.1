@@ -4,7 +4,7 @@ import type { NewsCategoryKey } from "@/modules/ingestion/news-config";
 export type MarketNewsState = "fresh" | "cached" | "stale_fallback" | "needs_setup";
 
 export type MarketNewsSourcePolicy = {
-  provider: "perplexity";
+  provider: "perplexity" | "openrouter" | "none";
   categoryKey: NewsCategoryKey;
   domains: string[];
 };
