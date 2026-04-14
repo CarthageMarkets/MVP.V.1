@@ -1,8 +1,8 @@
 import type { Exchange, Market } from "./markets";
 import { getMarkets, inferCategoryFromText } from "./markets";
 import { getLivePolymarketEdgeMarkets } from "./live-polymarket";
-import { fetchMarketNews, fetchMarketSentiment } from "@/modules/ingestion/perplexity";
-import { marketNewsPrompt, marketSentimentPrompt } from "@/modules/ingestion/prompts";
+import { fetchMarketSentiment, hasAiProvider } from "@/modules/ingestion/perplexity";
+import { marketSentimentPrompt } from "@/modules/ingestion/prompts";
 
 // --- Position types ---
 
@@ -67,7 +67,6 @@ export type MarketDetail = {
   market: Market;
   positions: MarketPositions;
   sentiment: SentimentData;
-  news: NewsArticle[];
   priceHistory: PricePoint[];
 };
 
@@ -271,110 +270,6 @@ function getStubSentiment(marketId: string): SentimentData {
   );
 }
 
-function getStubNews(category: string): NewsArticle[] {
-  const newsPool: Record<string, NewsArticle[]> = {
-    Politics: [
-      {
-        id: "n-1",
-        title: "Latest polling shows tight race in key swing states",
-        source: "Reuters",
-        url: "#",
-        publishedAt: "2026-04-09T06:30:00Z",
-        sentiment: "neutral",
-        snippet: "New polling data from Quinnipiac shows margins within 2 points across six battleground states.",
-      },
-      {
-        id: "n-2",
-        title: "Campaign fundraising hits record Q1 numbers",
-        source: "AP News",
-        url: "#",
-        publishedAt: "2026-04-08T18:00:00Z",
-        sentiment: "positive",
-        snippet: "Both major party candidates reported unprecedented fundraising totals for the first quarter.",
-      },
-      {
-        id: "n-3",
-        title: "New policy proposal could shift voter sentiment",
-        source: "Politico",
-        url: "#",
-        publishedAt: "2026-04-08T14:20:00Z",
-        sentiment: "neutral",
-        snippet: "A bipartisan infrastructure bill gains traction among moderate voters in recent focus groups.",
-      },
-    ],
-    Economics: [
-      {
-        id: "n-4",
-        title: "Fed officials signal openness to rate adjustment",
-        source: "Bloomberg",
-        url: "#",
-        publishedAt: "2026-04-09T07:00:00Z",
-        sentiment: "positive",
-        snippet: "Multiple FOMC members indicated data dependency could support a June rate decision.",
-      },
-      {
-        id: "n-5",
-        title: "Jobs report exceeds expectations with 280K additions",
-        source: "CNBC",
-        url: "#",
-        publishedAt: "2026-04-08T13:30:00Z",
-        sentiment: "positive",
-        snippet: "Non-farm payrolls came in stronger than the 210K consensus, with wage growth moderating.",
-      },
-      {
-        id: "n-6",
-        title: "Consumer confidence dips amid tariff uncertainty",
-        source: "WSJ",
-        url: "#",
-        publishedAt: "2026-04-07T20:00:00Z",
-        sentiment: "negative",
-        snippet: "The Conference Board index fell 3.2 points as trade tensions weigh on business outlook.",
-      },
-    ],
-    Crypto: [
-      {
-        id: "n-7",
-        title: "Bitcoin ETF inflows hit $1.2B in single day",
-        source: "CoinDesk",
-        url: "#",
-        publishedAt: "2026-04-09T05:45:00Z",
-        sentiment: "positive",
-        snippet: "Institutional demand continues to drive record inflows into spot Bitcoin ETF products.",
-      },
-      {
-        id: "n-8",
-        title: "Ethereum upgrade timeline confirmed for Q3",
-        source: "The Block",
-        url: "#",
-        publishedAt: "2026-04-08T22:00:00Z",
-        sentiment: "positive",
-        snippet: "Core developers finalized the Pectra upgrade schedule during the latest ACD call.",
-      },
-      {
-        id: "n-9",
-        title: "Regulatory clarity expected from SEC by summer",
-        source: "Bloomberg",
-        url: "#",
-        publishedAt: "2026-04-08T16:00:00Z",
-        sentiment: "neutral",
-        snippet: "New SEC commissioners signal intent to provide clearer guidelines for digital asset classification.",
-      },
-    ],
-  };
-
-  return newsPool[category] ?? [
-    {
-      id: "n-default",
-      title: "Market activity continues across prediction platforms",
-      source: "TradeFox",
-      url: "#",
-      publishedAt: "2026-04-09T06:00:00Z",
-      sentiment: "neutral",
-      snippet: "Trading volumes remain steady as participants await upcoming catalyst events.",
-    },
-  ];
-}
-
 function getStubPriceHistory(): PricePoint[] {
   return [
     { timestamp: "2026-03-10", yesPrice: 0.38, volume: 420000 },
@@ -394,30 +289,8 @@ function getStubPriceHistory(): PricePoint[] {
   ];
 }
 
-async function getLiveNews(market: Market): Promise<NewsArticle[]> {
-  if (!process.env.PERPLEXITY_API_KEY) {
-    return getStubNews(market.category);
-  }
-
-  try {
-    const prompt = marketNewsPrompt(market.title, market.category);
-    const articles = await fetchMarketNews(market.title, market.category, prompt);
-    return articles.map((a, i) => ({
-      id: `pplx-${i}`,
-      title: a.title,
-      source: a.source,
-      url: a.url,
-      publishedAt: a.publishedAt,
-      sentiment: a.sentiment,
-      snippet: a.snippet,
-    }));
-  } catch {
-    return getStubNews(market.category);
-  }
-}
-
 async function getLiveSentiment(market: Market): Promise<SentimentData> {
-  if (!process.env.PERPLEXITY_API_KEY) {
+  if (!hasAiProvider()) {
     return getStubSentiment(market.id);
   }
 
@@ -455,7 +328,7 @@ async function getLivePolymarketById(marketId: string): Promise<Market | null> {
   }
 }
 
-async function resolveMarket(marketId: string): Promise<Market | null> {
+export async function resolveMarket(marketId: string): Promise<Market | null> {
   const allMarkets = getMarkets();
   const fromStub = allMarkets.find((market) => market.id === marketId);
   if (fromStub) return fromStub;
@@ -472,16 +345,12 @@ export async function getMarketDetail(marketId: string): Promise<MarketDetail | 
 
   if (!market) return null;
 
-  const [news, sentiment] = await Promise.all([
-    getLiveNews(market),
-    getLiveSentiment(market),
-  ]);
+  const sentiment = await getLiveSentiment(market);
 
   return {
     market,
     positions: getStubPositions(marketId),
     sentiment,
-    news,
     priceHistory: getStubPriceHistory(),
   };
 }
