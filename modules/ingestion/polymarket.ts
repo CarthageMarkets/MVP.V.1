@@ -1,5 +1,6 @@
 const CLOB_BASE = "https://clob.polymarket.com";
 const GAMMA_BASE = "https://gamma-api.polymarket.com";
+const DATA_BASE = "https://data-api.polymarket.com";
 
 export type PolymarketCredentials = {
   apiKey: string;
@@ -58,6 +59,42 @@ export type PolymarketTrade = {
   size: number;
   price: number;
   timestamp: string;
+  owner?: string;
+  trader?: string;
+  maker?: string;
+  taker?: string;
+  maker_address?: string;
+  taker_address?: string;
+};
+
+export type PolymarketPublicProfile = {
+  proxyWallet: string | null;
+  name?: string | null;
+  pseudonym?: string | null;
+};
+
+export type PolymarketDataTrade = {
+  id?: string;
+  proxyWallet: string;
+  side: "BUY" | "SELL";
+  conditionId: string;
+  size: number;
+  price: number;
+  timestamp: number;
+  title?: string;
+  outcome?: string;
+};
+
+export type PolymarketDataPosition = {
+  proxyWallet: string;
+  conditionId: string;
+  size: number;
+  cashPnl: number;
+  realizedPnl: number;
+  curPrice: number;
+  title?: string;
+  outcome?: string;
+  timestamp?: number;
 };
 
 function clobHeaders(creds: PolymarketCredentials): Record<string, string> {
@@ -85,6 +122,25 @@ async function gammaFetch<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function gammaFetchMaybe<T>(path: string): Promise<T | null> {
+  const url = `${GAMMA_BASE}${path}`;
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    next: { revalidate: 60 },
+  });
+
+  if (res.status === 404) {
+    return null;
+  }
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Polymarket Gamma API ${res.status}: ${body}`);
+  }
+
+  return res.json() as Promise<T>;
+}
+
 async function clobFetch<T>(
   path: string,
   creds: PolymarketCredentials,
@@ -98,6 +154,21 @@ async function clobFetch<T>(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`Polymarket CLOB API ${res.status}: ${body}`);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+async function dataFetch<T>(path: string): Promise<T> {
+  const url = `${DATA_BASE}${path}`;
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    next: { revalidate: 60 },
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Polymarket Data API ${res.status}: ${body}`);
   }
 
   return res.json() as Promise<T>;
@@ -130,6 +201,13 @@ export async function getPolymarketMarkets(
 
 export async function getPolymarketMarket(idOrSlug: string): Promise<PolymarketMarket> {
   return gammaFetch<PolymarketMarket>(`/markets/${idOrSlug}`);
+}
+
+export async function getPolymarketPublicProfile(
+  address: string
+): Promise<PolymarketPublicProfile | null> {
+  const query = new URLSearchParams({ address });
+  return gammaFetchMaybe<PolymarketPublicProfile>(`/public-profile?${query.toString()}`);
 }
 
 export async function getPolymarketOrderbook(tokenId: string): Promise<PolymarketOrderbook> {
@@ -181,6 +259,31 @@ export async function testPolymarketConnection(creds: PolymarketCredentials): Pr
   } catch {
     return false;
   }
+}
+
+export async function getPolymarketUserTrades(
+  user: string,
+  options: { limit?: number; offset?: number; takerOnly?: boolean } = {}
+): Promise<PolymarketDataTrade[]> {
+  const params = new URLSearchParams();
+  params.set("user", user);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+  if (options.takerOnly !== undefined) params.set("takerOnly", String(options.takerOnly));
+
+  return dataFetch<PolymarketDataTrade[]>(`/trades?${params.toString()}`);
+}
+
+export async function getPolymarketUserPositions(
+  user: string,
+  options: { limit?: number; offset?: number } = {}
+): Promise<PolymarketDataPosition[]> {
+  const params = new URLSearchParams();
+  params.set("user", user);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+
+  return dataFetch<PolymarketDataPosition[]>(`/positions?${params.toString()}`);
 }
 
 // --- Dashboard feed (Polymarket-only list for Screen 1) ---

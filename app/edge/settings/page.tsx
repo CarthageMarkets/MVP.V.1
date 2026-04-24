@@ -6,7 +6,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <Header activeExchange="polymarket" connections={status} />
+      <Header activeView="edge" activeExchange="polymarket" connections={status} />
       <div className="settings-layout">
         <div className="settings-shell">
           <aside className="settings-sidebar">
