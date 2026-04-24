@@ -1,6 +1,7 @@
 import { Header } from "@/components/ui/header";
 import { MarketsTable } from "@/components/ui/markets-table";
 import { EdgeSidebar } from "@/components/ui/edge-sidebar";
+import { RecommendationPanel } from "@/components/ui/recommendation-panel";
 import { getEdgePayload } from "@/modules/edge/service";
 import {
   getMarkets,
@@ -61,6 +62,14 @@ function parseMaxVolume(value: string | undefined): number | null {
   return parsed;
 }
 
+function parseWalletAddress(value: string | undefined): string | null {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw) return null;
+  if (/^0x[a-f0-9]{40}$/.test(raw)) return raw;
+  if (/^[a-f0-9]{40}$/.test(raw)) return `0x${raw}`;
+  return null;
+}
+
 export default async function EdgePage({
   searchParams,
 }: {
@@ -77,9 +86,20 @@ export default async function EdgePage({
   const minVolume = parseMinVolume(typeof params.minVolume === "string" ? params.minVolume : undefined);
   const maxVolume = parseMaxVolume(typeof params.maxVolume === "string" ? params.maxVolume : undefined);
   const query = typeof params.q === "string" ? params.q : "";
+  const walletAddress = parseWalletAddress(
+    typeof params.walletAddress === "string"
+      ? params.walletAddress
+      : typeof params.userId === "string"
+        ? params.userId
+        : undefined
+  );
   const gateClosed = params.gate === "closed";
 
   const connections = await getConnectionStatus();
+  const effectiveConnections = {
+    ...connections,
+    polymarket: Boolean(walletAddress),
+  };
   let markets = getMarkets(exchange, category ?? undefined);
 
   if (exchange === "polymarket") {
@@ -130,17 +150,26 @@ export default async function EdgePage({
 
   return (
     <>
-      <Header activeExchange={exchange} connections={connections} />
+      <Header
+        activeView="edge"
+        activeExchange={exchange}
+        connections={effectiveConnections}
+        walletAddress={walletAddress}
+      />
       <div className="pro-layout">
-        <MarketsTable
-          markets={markets}
-          activeCategory={category}
-          activeExchange={exchange}
-          activeSort={sort}
-          minVolume={minVolume}
-          maxVolume={maxVolume}
-          query={query}
-        />
+        <div className="pro-main">
+          <RecommendationPanel walletAddress={walletAddress} />
+          <MarketsTable
+            markets={markets}
+            activeCategory={category}
+            activeExchange={exchange}
+            activeSort={sort}
+            minVolume={minVolume}
+            maxVolume={maxVolume}
+            query={query}
+            walletAddress={walletAddress}
+          />
+        </div>
         <EdgeSidebar payload={edgeData} />
       </div>
     </>

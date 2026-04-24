@@ -284,7 +284,7 @@ export function inferCategoryFromText(input: string): MarketCategory {
   if (/(fed|fomc|inflation|cpi|gdp|recession|tariff|jobs|unemployment|rate)/.test(text)) {
     return "Economics";
   }
-  if (/(bitcoin|btc|ethereum|eth|crypto|solana|token|defi|blockchain)/.test(text)) {
+  if (/\b(bitcoin|btc|ethereum|eth|crypto|solana|token|defi|blockchain)\b/.test(text)) {
     return "Crypto";
   }
   if (/(nba|nfl|mlb|nhl|finals|playoff|championship|match|team|world cup)/.test(text)) {
@@ -293,7 +293,7 @@ export function inferCategoryFromText(input: string): MarketCategory {
   if (/(climate|temperature|hurricane|wildfire|emission|carbon|renewable|warming)/.test(text)) {
     return "Climate";
   }
-  if (/(ai|agi|openai|anthropic|google|meta|apple|tesla|chip|semiconductor|software)/.test(text)) {
+  if (/\b(ai|agi|openai|anthropic|google|meta|apple|tesla|chip|semiconductor|software)\b/.test(text)) {
     return "Tech";
   }
   if (/(war|ukraine|russia|china|taiwan|nato|israel|iran|sanction|ceasefire)/.test(text)) {

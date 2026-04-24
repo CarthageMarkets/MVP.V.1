@@ -9,9 +9,12 @@ type GammaMarket = {
   id?: string | number;
   slug?: string;
   question?: string;
+  conditionId?: string;
+  condition_id?: string;
   category?: string | null;
   eventSlug?: string | null;
   events?: Array<{ slug?: string; title?: string }>;
+  tags?: Array<{ slug?: string; label?: string }>;
   endDate?: string;
   endDateIso?: string;
   outcomePrices?: string | string[];
@@ -22,31 +25,41 @@ type GammaMarket = {
   closed?: boolean;
 };
 
-function categoryFromSource(sourceCategory: string | null | undefined): MarketCategory | null {
-  if (!sourceCategory) return null;
-  const value = sourceCategory.toLowerCase();
+function categoryFromTagValue(source: string | null | undefined): MarketCategory | null {
+  if (!source) return null;
+  const value = source
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
-  if (value.includes("sport")) return "Sports";
-  if (value.includes("politic")) return "Politics";
-  if (value.includes("econom")) return "Economics";
-  if (value.includes("crypto")) return "Crypto";
-  if (value.includes("climate")) return "Climate";
-  if (value.includes("tech")) return "Tech";
-  if (value.includes("geopolit")) return "Geopolitics";
+  if (!value) return null;
+
+  if (/(^| )(crypto|bitcoin|ethereum|defi|solana|token|blockchain)( |$)/.test(value)) return "Crypto";
+  if (/(^| )(sport|sports|soccer|football|fifa|nba|nfl|mlb|nhl|tennis|golf|ufc|mma|boxing)( |$)/.test(value)) return "Sports";
+  if (/(^| )(climate|weather|temperature|carbon|emission|warming|hurricane|wildfire)( |$)/.test(value)) return "Climate";
+  if (/(^| )(tech|technology|ai|science|biotech|semiconductor|chip|software)( |$)/.test(value)) return "Tech";
+  if (/(^| )(economics|economy|economic|finance|financial|business|macro|macroeconomics|inflation|fed|gdp)( |$)/.test(value)) return "Economics";
+  if (/(^| )(geopolitics|world|international|war|conflict|ukraine|russia|china|taiwan|israel|iran|nato)( |$)/.test(value)) return "Geopolitics";
+  if (/(^| )(politics|political|election|elections|government|policy|president|senate|congress)( |$)/.test(value)) return "Politics";
 
   return null;
 }
 
-function inferCategory(text: string): MarketCategory {
-  const value = text.toLowerCase();
-  if (/(bitcoin|btc|ethereum|eth|solana|crypto|token|defi|blockchain)/.test(value)) return "Crypto";
-  if (/(nba|nfl|mlb|nhl|soccer|football|fifa|uefa|world cup|champions league|premier league|laliga|serie a|bundesliga|tennis|golf|baseball|basketball|hockey|cricket|ufc|mma|boxing|olympics|formula 1|f1|grand prix)/.test(value)) return "Sports";
-  if (/(climate|temperature|hurricane|wildfire|emission|carbon|renewable|warming)/.test(value)) return "Climate";
-  if (/(ai|agi|tech|openai|anthropic|google|meta|apple|tesla|chip|semiconductor|software)/.test(value)) return "Tech";
-  if (/(fed|fomc|interest rate|inflation|cpi|gdp|recession|tariff|jobs|unemployment)/.test(value)) return "Economics";
-  if (/(war|conflict|ceasefire|sanction|nato|ukraine|russia|china|taiwan|israel|iran|gaza)/.test(value)) return "Geopolitics";
-  if (/(election|president|prime minister|parliament|senate|congress|governor|vote|campaign|poll|referendum|mayor)/.test(value)) return "Politics";
-  return "Politics";
+function categoryFromTags(tags: Array<{ slug?: string; label?: string }> | null | undefined): MarketCategory | null {
+  if (!Array.isArray(tags) || tags.length === 0) {
+    return null;
+  }
+
+  for (const tag of tags) {
+    const fromSlug = categoryFromTagValue(tag.slug);
+    if (fromSlug) return fromSlug;
+
+    const fromLabel = categoryFromTagValue(tag.label);
+    if (fromLabel) return fromLabel;
+  }
+
+  return null;
 }
 
 function parseStringArray(value: unknown): string[] {
@@ -86,22 +99,33 @@ function toFiniteNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function mapDashboardPolymarketToEdgeMarket(market: GammaMarket): Market {
+function normalizeConditionId(value: string): string | null {
+  const normalized = value.trim().toLowerCase();
+  return normalized ? normalized : null;
+}
+
+function conditionIdFromMarket(market: GammaMarket): string | null {
+  return normalizeConditionId(String(market.conditionId ?? market.condition_id ?? ""));
+}
+
+export function mapDashboardPolymarketToEdgeMarket(market: GammaMarket): Market | null {
   const outcomes = parseStringArray(market.outcomes);
   const prices = parseNumberArray(market.outcomePrices);
   const yesPrice = pickOutcomePrice(outcomes, prices, "Yes") ?? 0.5;
   const noPrice = pickOutcomePrice(outcomes, prices, "No") ?? 1 - yesPrice;
   const eventSlug = market.eventSlug ?? market.events?.[0]?.slug ?? "";
   const eventTitle = market.events?.[0]?.title ?? (eventSlug || "Polymarket Event");
-  const classificationText = `${market.question ?? ""} ${eventTitle}`;
-  const mappedSourceCategory = categoryFromSource(market.category);
+  const mappedTagCategory = categoryFromTags(market.tags);
+  if (!mappedTagCategory) {
+    return null;
+  }
 
   return {
     id: `poly-${String(market.id ?? "unknown")}`,
     ticker: market.slug || String(market.id ?? "unknown"),
     title: market.question ?? "Untitled Market",
     event: eventTitle,
-    category: mappedSourceCategory ?? inferCategory(`${classificationText} ${market.category ?? ""}`),
+    category: mappedTagCategory,
     exchange: "polymarket",
     yesPrice,
     noPrice,
@@ -136,6 +160,7 @@ export async function getLivePolymarketEdgeMarkets(
   url.searchParams.set("order", "volume24hr");
   url.searchParams.set("ascending", "false");
   url.searchParams.set("limit", String(limit));
+  url.searchParams.set("include_tag", "true");
 
   const response = await fetch(url, {
     cache: "no-store",
@@ -154,7 +179,8 @@ export async function getLivePolymarketEdgeMarkets(
   }
 
   let mapped = source
-    .map(mapDashboardPolymarketToEdgeMarket)
+    .map((market) => mapDashboardPolymarketToEdgeMarket(market))
+    .filter((item): item is Market => Boolean(item))
     .filter((item) => item.status === "open")
     .filter((item) => item.volume >= minVolume);
 
@@ -174,4 +200,60 @@ export async function getLivePolymarketEdgeMarkets(
   }
 
   return sortMarkets(mapped, sort);
+}
+
+export async function getPolymarketCategoryByConditionIds(
+  conditionIds: string[]
+): Promise<Map<string, MarketCategory>> {
+  const unique = Array.from(
+    new Set(
+      conditionIds
+        .map((conditionId) => normalizeConditionId(conditionId))
+        .filter((conditionId): conditionId is string => Boolean(conditionId))
+    )
+  );
+  const categoryByCondition = new Map<string, MarketCategory>();
+
+  if (unique.length === 0) {
+    return categoryByCondition;
+  }
+
+  const batchSize = 25;
+
+  for (let index = 0; index < unique.length; index += batchSize) {
+    const batch = unique.slice(index, index + batchSize);
+    const url = new URL("https://gamma-api.polymarket.com/markets");
+    url.searchParams.set("include_tag", "true");
+    for (const conditionId of batch) {
+      url.searchParams.append("condition_ids", conditionId);
+    }
+
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Polymarket condition category fetch failed: ${response.status}`);
+    }
+
+    const source = (await response.json()) as GammaMarket[];
+    if (!Array.isArray(source)) {
+      throw new Error("Unexpected Polymarket condition category response shape");
+    }
+
+    for (const market of source) {
+      const conditionId = conditionIdFromMarket(market);
+      if (!conditionId) continue;
+
+      const category = categoryFromTags(market.tags);
+      if (category) {
+        categoryByCondition.set(conditionId, category);
+      }
+    }
+  }
+
+  return categoryByCondition;
 }

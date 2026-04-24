@@ -13,6 +13,7 @@ type FilterState = {
   minVolume: number;
   maxVolume: number | null;
   query: string;
+  walletAddress: string | null;
 };
 
 function edgeHref(state: FilterState): string {
@@ -23,6 +24,7 @@ function edgeHref(state: FilterState): string {
   if (state.minVolume > 0) params.set("minVolume", String(state.minVolume));
   if (state.maxVolume !== null) params.set("maxVolume", String(state.maxVolume));
   if (state.query.trim()) params.set("q", state.query.trim());
+  if (state.walletAddress) params.set("walletAddress", state.walletAddress);
   return `/edge?${params.toString()}`;
 }
 
@@ -59,6 +61,7 @@ function MarketsControls({ state }: { state: FilterState }) {
   return (
     <form method="get" className="category-filters" style={{ marginTop: 8 }}>
       <input type="hidden" name="exchange" value={state.exchange} />
+      {state.walletAddress && <input type="hidden" name="walletAddress" value={state.walletAddress} />}
       {state.category && <input type="hidden" name="category" value={state.category} />}
 
       <select name="sort" defaultValue={state.sort} className="category-pill">
@@ -102,7 +105,7 @@ function MarketsControls({ state }: { state: FilterState }) {
         Apply
       </button>
 
-      <a href={`/edge?exchange=${state.exchange}`} className="category-pill">
+      <a href={edgeHref({ ...state, category: null, sort: "volume_desc", minVolume: 0, maxVolume: null, query: "" })} className="category-pill">
         Clear
       </a>
     </form>
@@ -117,6 +120,7 @@ export function MarketsTable({
   minVolume,
   maxVolume,
   query,
+  walletAddress,
 }: {
   markets: Market[];
   activeCategory: MarketCategory | null;
@@ -125,6 +129,7 @@ export function MarketsTable({
   minVolume: number;
   maxVolume: number | null;
   query: string;
+  walletAddress: string | null;
 }) {
   const state: FilterState = {
     exchange: activeExchange,
@@ -133,6 +138,7 @@ export function MarketsTable({
     minVolume,
     maxVolume,
     query,
+    walletAddress,
   };
 
   return (

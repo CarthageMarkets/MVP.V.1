@@ -318,7 +318,7 @@ export default async function MarketDetailPage({
 
   return (
     <>
-      <Header activeExchange={market.exchange} connections={connections} />
+      <Header activeView="edge" activeExchange={market.exchange} connections={connections} />
       <div className="detail-layout">
         <div className="detail-main">
           <BackLink />

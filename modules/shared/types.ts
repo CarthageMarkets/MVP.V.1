@@ -88,3 +88,110 @@ export type EdgePayload = {
   roi: ModuleState<RoiPoint[]>;
   comparator: ModuleState<ComparatorResult>;
 };
+
+export type RecommendationWindow = "7d" | "30d" | "all";
+
+export type RiskLevel = "low" | "medium" | "high";
+
+export type Horizon = "short" | "medium" | "long";
+
+export type ProfileSource = "history" | "onboarding" | "fallback";
+export type RecommendationCategorySource = "user" | "history" | "onboarding" | "none";
+
+export type RecommendationProfile = {
+  userId: string;
+  preferredCategories: string[];
+  riskLevel: RiskLevel;
+  horizon: Horizon;
+  updatedAt: string;
+};
+
+export type RecommendationMarket = {
+  marketId: string;
+  title: string;
+  category: string;
+  yesPrice: number;
+  volume: number;
+  score: number;
+  rationale: string[];
+};
+
+export type RecommendationResponse = {
+  window: RecommendationWindow;
+  profileSource: ProfileSource;
+  bestCategory: string | null;
+  categoryPnl: number | null;
+  appliedCategory: string | null;
+  categorySource: RecommendationCategorySource;
+  appliedCategoryPnl: number | null;
+  appliedCategoryHasHistory: boolean;
+  recommendations: RecommendationMarket[];
+  needsOnboarding: boolean;
+  connectionRequired: boolean;
+  message: string | null;
+};
+
+export type AppView = "dashboard" | "edge";
+
+export type PolymarketWalletProfile = {
+  proxyWallet: string | null;
+  name: string | null;
+  pseudonym: string | null;
+};
+
+export type PolymarketWalletSummary = {
+  openPositions: number;
+  notionalValue: number;
+  cashPnl: number;
+  realizedPnl: number;
+  totalPnl: number;
+  recentTradeCount: number;
+  lastUpdated: string | null;
+};
+
+export type PolymarketWalletPosition = {
+  conditionId: string;
+  title: string;
+  outcome: string;
+  category: string;
+  size: number;
+  currentPrice: number;
+  notionalValue: number;
+  cashPnl: number;
+  realizedPnl: number;
+  totalPnl: number;
+  updatedAt: string | null;
+};
+
+export type PolymarketWalletTrade = {
+  id: string;
+  conditionId: string;
+  title: string;
+  category: string;
+  side: "BUY" | "SELL";
+  outcome: string;
+  size: number;
+  price: number;
+  notionalValue: number;
+  timestamp: string | null;
+};
+
+export type PolymarketWalletCategoryBreakdown = {
+  category: string;
+  positionCount: number;
+  tradeCount: number;
+  notionalValue: number;
+  totalPnl: number;
+};
+
+export type PolymarketWalletDashboardPayload = {
+  source: "polymarket";
+  requestedWallet: string;
+  resolvedWallet: string;
+  usedProxyWallet: boolean;
+  profile: PolymarketWalletProfile;
+  summary: PolymarketWalletSummary;
+  positions: PolymarketWalletPosition[];
+  recentTrades: PolymarketWalletTrade[];
+  categoryBreakdown: PolymarketWalletCategoryBreakdown[];
+};
