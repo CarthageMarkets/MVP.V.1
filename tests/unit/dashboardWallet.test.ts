@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPolymarketWalletDashboard } from "@/modules/dashboard/polymarket-wallet";
+import * as livePolymarket from "@/modules/edge/live-polymarket";
 import * as polymarket from "@/modules/ingestion/polymarket";
 
 afterEach(() => {
@@ -11,6 +12,7 @@ describe("polymarket wallet dashboard composer", () => {
     vi.spyOn(polymarket, "getPolymarketPublicProfile").mockResolvedValue(null);
     vi.spyOn(polymarket, "getPolymarketUserPositions").mockResolvedValue([]);
     vi.spyOn(polymarket, "getPolymarketUserTrades").mockResolvedValue([]);
+    vi.spyOn(livePolymarket, "getLivePolymarketEdgeMarkets").mockResolvedValue([]);
 
     const payload = await buildPolymarketWalletDashboard("ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD");
 
@@ -27,6 +29,7 @@ describe("polymarket wallet dashboard composer", () => {
       .spyOn(polymarket, "getPolymarketUserPositions")
       .mockResolvedValue([]);
     vi.spyOn(polymarket, "getPolymarketUserTrades").mockResolvedValue([]);
+    vi.spyOn(livePolymarket, "getLivePolymarketEdgeMarkets").mockResolvedValue([]);
 
     const payload = await buildPolymarketWalletDashboard("0x1111111111111111111111111111111111111111");
 
@@ -50,7 +53,7 @@ describe("polymarket wallet dashboard composer", () => {
         curPrice: 0.4,
         title: "US recession in 2026?",
         outcome: "Yes",
-        timestamp: 1713916800,
+        timestamp: 1776988800,
       },
       {
         proxyWallet: "0x1111111111111111111111111111111111111111",
@@ -61,7 +64,7 @@ describe("polymarket wallet dashboard composer", () => {
         curPrice: 0.6,
         title: "Bitcoin above 120k in Q2?",
         outcome: "Yes",
-        timestamp: 1714003200,
+        timestamp: 1777075200,
       },
     ]);
     vi.spyOn(polymarket, "getPolymarketUserTrades").mockResolvedValue([
@@ -73,7 +76,7 @@ describe("polymarket wallet dashboard composer", () => {
         outcome: "Yes",
         size: 5,
         price: 0.3,
-        timestamp: 1713830400,
+        timestamp: 1776902400,
         title: "US recession in 2026?",
       },
       {
@@ -84,12 +87,15 @@ describe("polymarket wallet dashboard composer", () => {
         outcome: "Yes",
         size: 10,
         price: 0.7,
-        timestamp: 1714089600,
+        timestamp: 1777161600,
         title: "Bitcoin above 120k in Q2?",
       },
     ]);
+    vi.spyOn(livePolymarket, "getLivePolymarketEdgeMarkets").mockResolvedValue([]);
 
-    const payload = await buildPolymarketWalletDashboard("0x1111111111111111111111111111111111111111");
+    const payload = await buildPolymarketWalletDashboard("0x1111111111111111111111111111111111111111", {
+      nowMs: new Date("2026-04-26T00:00:00.000Z").getTime(),
+    });
 
     expect(payload.summary.openPositions).toBe(2);
     expect(payload.summary.notionalValue).toBe(14);
@@ -101,5 +107,9 @@ describe("polymarket wallet dashboard composer", () => {
     expect(payload.recentTrades[0].id).toBe("trade-newer");
     expect(payload.categoryBreakdown[0].category).toBe("Crypto");
     expect(payload.categoryBreakdown[0].tradeCount).toBe(1);
+    expect(payload.analytics30d.tradeCount).toBe(2);
+    expect(payload.analytics30d.bestCategory).toBe("Crypto");
+    expect(payload.categoryPerformance[0].category).toBe("Crypto");
+    expect(payload.snapshotId).toBeTruthy();
   });
 });

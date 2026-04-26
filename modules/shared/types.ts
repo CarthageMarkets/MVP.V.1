@@ -184,6 +184,60 @@ export type PolymarketWalletCategoryBreakdown = {
   totalPnl: number;
 };
 
+export type PolymarketWalletActivityPoint = {
+  date: string;
+  tradeCount: number;
+  buyCount: number;
+  sellCount: number;
+  volume: number;
+};
+
+export type PolymarketWalletCategoryPerformance = {
+  category: string;
+  tradeCount: number;
+  buyCount: number;
+  sellCount: number;
+  volume: number;
+  notionalValue: number;
+  totalPnl: number;
+};
+
+export type PolymarketWalletAnalytics30d = {
+  windowStart: string;
+  windowEnd: string;
+  tradeCount: number;
+  buyCount: number;
+  sellCount: number;
+  volume: number;
+  bestCategory: string | null;
+  worstCategory: string | null;
+  bestPosition: PolymarketWalletPosition | null;
+  worstPosition: PolymarketWalletPosition | null;
+  activity: PolymarketWalletActivityPoint[];
+  themes: string[];
+};
+
+export type PolymarketWalletRecommendedMarket = {
+  marketId: string;
+  title: string;
+  category: string;
+  yesPrice: number;
+  marketImpliedChance: number;
+  volume: number;
+  expiresAt: string;
+  personalFit: number;
+  rationale: string[];
+  externalUrl?: string;
+};
+
+export type PolymarketWalletWrapped = {
+  topCategory: string | null;
+  biggestWinTitle: string | null;
+  biggestDragTitle: string | null;
+  tradingPersonality: string;
+  nextMarketsToWatch: string[];
+};
+
 export type PolymarketWalletDashboardPayload = {
   source: "polymarket";
   requestedWallet: string;
@@ -194,4 +248,9 @@ export type PolymarketWalletDashboardPayload = {
   positions: PolymarketWalletPosition[];
   recentTrades: PolymarketWalletTrade[];
   categoryBreakdown: PolymarketWalletCategoryBreakdown[];
+  analytics30d: PolymarketWalletAnalytics30d;
+  categoryPerformance: PolymarketWalletCategoryPerformance[];
+  recommendedMarkets: PolymarketWalletRecommendedMarket[];
+  wrapped: PolymarketWalletWrapped;
+  snapshotId: string;
 };

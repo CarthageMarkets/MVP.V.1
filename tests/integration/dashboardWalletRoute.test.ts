@@ -38,6 +38,30 @@ describe("/api/dashboard/polymarket/wallet", () => {
       positions: [],
       recentTrades: [],
       categoryBreakdown: [],
+      analytics30d: {
+        windowStart: "2026-03-25T12:00:00.000Z",
+        windowEnd: "2026-04-24T12:00:00.000Z",
+        tradeCount: 0,
+        buyCount: 0,
+        sellCount: 0,
+        volume: 0,
+        bestCategory: null,
+        worstCategory: null,
+        bestPosition: null,
+        worstPosition: null,
+        activity: [],
+        themes: [],
+      },
+      categoryPerformance: [],
+      recommendedMarkets: [],
+      wrapped: {
+        topCategory: null,
+        biggestWinTitle: null,
+        biggestDragTitle: null,
+        tradingPersonality: "Selective market scout",
+        nextMarketsToWatch: [],
+      },
+      snapshotId: "snapshot-1",
     });
 
     const response = await GET(
