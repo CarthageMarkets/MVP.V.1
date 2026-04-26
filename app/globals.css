@@ -2585,6 +2585,13 @@ a:hover {
   gap: 18px;
 }
 
+.wallet-story-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
 .wallet-dashboard-main,
 .wallet-dashboard-side {
   display: flex;
@@ -2735,6 +2742,319 @@ a:hover {
   color: var(--text);
 }
 
+.wallet-bubble-panel,
+.wallet-recommendation-panel,
+.wallet-wrapped,
+.wallet-analyst-section {
+  margin-bottom: 18px;
+}
+
+.wallet-bubble-field {
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.wallet-category-bubble {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 50%;
+  text-align: center;
+  padding: 16px;
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white, transparent 84%), 0 18px 38px rgba(0, 0, 0, 0.28);
+}
+
+.wallet-category-bubble.profit {
+  background:
+    radial-gradient(circle at 32% 22%, color-mix(in oklch, white, transparent 58%), transparent 18%),
+    color-mix(in oklch, var(--good), black 28%);
+  color: #04140c;
+}
+
+.wallet-category-bubble.loss {
+  background:
+    radial-gradient(circle at 32% 22%, color-mix(in oklch, white, transparent 64%), transparent 18%),
+    color-mix(in oklch, var(--red), black 20%);
+  color: #1d0303;
+}
+
+.wallet-category-bubble span {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wallet-category-bubble strong {
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(1.2rem, 2.4vw, 1.9rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.wallet-category-bubble em,
+.wallet-exposure-row em {
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.wallet-chart-panel {
+  min-height: 260px;
+}
+
+.wallet-bar-chart {
+  height: 190px;
+  display: grid;
+  grid-template-columns: repeat(30, minmax(4px, 1fr));
+  gap: 5px;
+  align-items: end;
+  padding-top: 10px;
+}
+
+.wallet-bar-column {
+  height: 100%;
+  display: flex;
+  align-items: end;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--surface-2), white 5%);
+  overflow: hidden;
+}
+
+.wallet-bar-column span {
+  width: 100%;
+  min-height: 6px;
+  border-radius: 999px 999px 0 0;
+}
+
+.wallet-bar-column .buy {
+  background: color-mix(in oklch, var(--good), white 6%);
+}
+
+.wallet-bar-column .sell {
+  background: color-mix(in oklch, var(--red), white 8%);
+}
+
+.wallet-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.wallet-pnl-bars,
+.wallet-exposure-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wallet-pnl-row,
+.wallet-exposure-row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.wallet-pnl-track,
+.wallet-exposure-meter {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--surface-2), white 5%);
+}
+
+.wallet-pnl-track i,
+.wallet-exposure-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.wallet-pnl-track i.positive,
+.wallet-exposure-meter i {
+  background: color-mix(in oklch, var(--good), white 8%);
+}
+
+.wallet-pnl-track i.negative {
+  background: color-mix(in oklch, var(--red), white 8%);
+}
+
+.wallet-exposure-row > div:first-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.wallet-exposure-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.wallet-recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.wallet-rec-card {
+  display: flex;
+  min-height: 230px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid color-mix(in oklch, var(--border), white 4%);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--surface-2), white 4%), color-mix(in oklch, var(--surface-2), black 2%));
+  color: var(--text);
+  text-decoration: none;
+}
+
+.wallet-rec-card:hover {
+  border-color: var(--border-hover);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.wallet-rec-card-top,
+.wallet-rec-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wallet-rec-card-top strong {
+  color: color-mix(in oklch, var(--good), white 10%);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+}
+
+.wallet-rec-card h3 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.wallet-rec-stats,
+.wallet-rec-card p,
+.wallet-decision-copy {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.wallet-decision-copy {
+  margin-top: 14px;
+}
+
+.wallet-analyst-section .pnl-chat-card {
+  border-radius: 24px;
+}
+
+.wallet-wrapped {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 26px;
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--good), black 42%), transparent 42%),
+    linear-gradient(315deg, color-mix(in oklch, var(--red), black 54%), transparent 46%),
+    color-mix(in oklch, var(--card), white 2%);
+}
+
+.wallet-wrapped-intro h2 {
+  max-width: 11ch;
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(2.4rem, 6vw, 5.6rem);
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+
+.wallet-wrapped-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.wallet-wrapped-card {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px;
+  border: 1px solid color-mix(in oklch, white, transparent 84%);
+  border-radius: 22px;
+  background: color-mix(in oklch, black, transparent 35%);
+  backdrop-filter: blur(18px);
+}
+
+.wallet-wrapped-card p,
+.wallet-wrapped-card span {
+  color: color-mix(in oklch, white, transparent 28%);
+  font-size: 12px;
+}
+
+.wallet-wrapped-card p {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.wallet-wrapped-card h3 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: clamp(1.3rem, 2.5vw, 2.2rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.wallet-watchlist {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in oklch, white, transparent 84%);
+}
+
+.wallet-watchlist ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+  counter-reset: watchlist;
+}
+
+.wallet-watchlist li {
+  counter-increment: watchlist;
+  padding: 14px;
+  border-radius: 18px;
+  background: color-mix(in oklch, black, transparent 45%);
+  font-weight: 600;
+}
+
+.wallet-watchlist li::before {
+  content: counter(watchlist, decimal-leading-zero);
+  display: block;
+  margin-bottom: 8px;
+  color: color-mix(in oklch, var(--good), white 8%);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.3rem;
+}
+
 @keyframes wallet-shimmer {
   100% {
     transform: translateX(100%);
@@ -2744,11 +3064,18 @@ a:hover {
 @media (max-width: 1180px) {
   .wallet-hero,
   .wallet-summary-strip,
-  .wallet-dashboard-grid {
+  .wallet-dashboard-grid,
+  .wallet-story-grid {
     grid-template-columns: 1fr;
   }
 
   .wallet-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wallet-recommendation-grid,
+  .wallet-wrapped-grid,
+  .wallet-watchlist ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2789,6 +3116,18 @@ a:hover {
 
   .wallet-control-input {
     min-width: 0;
+  }
+
+  .wallet-recommendation-grid,
+  .wallet-wrapped-grid,
+  .wallet-watchlist ol,
+  .wallet-pnl-row,
+  .wallet-exposure-row {
+    grid-template-columns: 1fr;
+  }
+
+  .wallet-bubble-field {
+    justify-content: flex-start;
   }
 }
 

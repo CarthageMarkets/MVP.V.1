@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { answerPnlChat } from "@/modules/dashboard/pnl-chat";
+import { getWalletSnapshot } from "@/modules/dashboard/wallet-snapshot-store";
 import type { PolymarketWalletDashboardPayload } from "@/modules/shared/types";
 
 type PnlChatRequest = {
   question?: string;
+  snapshotId?: string;
   snapshot?: PolymarketWalletDashboardPayload;
 };
 
@@ -17,11 +19,13 @@ export async function POST(request: Request) {
   }
 
   const question = body.question?.trim();
-  const snapshot = body.snapshot;
+  const snapshotId = body.snapshotId?.trim();
 
   if (!question) {
     return NextResponse.json({ ok: false, error: "question is required" }, { status: 400 });
   }
+
+  const snapshot = snapshotId ? await getWalletSnapshot(snapshotId) : body.snapshot;
 
   if (!snapshot?.requestedWallet || snapshot.source !== "polymarket") {
     return NextResponse.json({ ok: false, error: "wallet snapshot is required" }, { status: 400 });

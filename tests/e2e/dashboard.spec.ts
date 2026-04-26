@@ -93,6 +93,89 @@ const dashboardPayload = {
         totalPnl: -20,
       },
     ],
+    analytics30d: {
+      windowStart: "2026-03-25T12:00:00.000Z",
+      windowEnd: "2026-04-24T12:00:00.000Z",
+      tradeCount: 2,
+      buyCount: 1,
+      sellCount: 1,
+      volume: 7.25,
+      bestCategory: "Crypto",
+      worstCategory: "Economics",
+      bestPosition: {
+        conditionId: "cond-1",
+        title: "Bitcoin above 120k in Q2?",
+        outcome: "Yes",
+        category: "Crypto",
+        size: 20,
+        currentPrice: 0.6,
+        notionalValue: 12,
+        cashPnl: 90,
+        realizedPnl: 10,
+        totalPnl: 100,
+        updatedAt: "2026-04-24T12:00:00.000Z",
+      },
+      worstPosition: {
+        conditionId: "cond-2",
+        title: "US recession in 2026?",
+        outcome: "No",
+        category: "Economics",
+        size: 10,
+        currentPrice: 0.2,
+        notionalValue: 2,
+        cashPnl: -10,
+        realizedPnl: -10,
+        totalPnl: -20,
+        updatedAt: "2026-04-23T12:00:00.000Z",
+      },
+      activity: [
+        { date: "2026-04-23", tradeCount: 1, buyCount: 0, sellCount: 1, volume: 1.75 },
+        { date: "2026-04-24", tradeCount: 1, buyCount: 1, sellCount: 0, volume: 5.5 },
+      ],
+      themes: ["Crypto is your strongest marked category."],
+    },
+    categoryPerformance: [
+      {
+        category: "Crypto",
+        tradeCount: 1,
+        buyCount: 1,
+        sellCount: 0,
+        volume: 5.5,
+        notionalValue: 12,
+        totalPnl: 100,
+      },
+      {
+        category: "Economics",
+        tradeCount: 1,
+        buyCount: 0,
+        sellCount: 1,
+        volume: 1.75,
+        notionalValue: 2,
+        totalPnl: -20,
+      },
+    ],
+    recommendedMarkets: [
+      {
+        marketId: "poly-btc",
+        title: "Bitcoin above $150k by end of 2026?",
+        category: "Crypto",
+        yesPrice: 0.31,
+        marketImpliedChance: 0.31,
+        volume: 500000,
+        expiresAt: "2026-12-31T00:00:00.000Z",
+        personalFit: 0.91,
+        rationale: ["Crypto is one of your strongest marked categories."],
+        externalUrl: "https://polymarket.com",
+      },
+    ],
+    wrapped: {
+      topCategory: "Crypto",
+      biggestWinTitle: "Bitcoin above 120k in Q2?",
+      biggestDragTitle: "US recession in 2026?",
+      tradingPersonality: "Crypto specialist",
+      nextMarketsToWatch: ["Bitcoin above $150k by end of 2026?"],
+    },
+    snapshotId: "snapshot-1",
   },
 };
 
@@ -156,12 +239,11 @@ test("dashboard remains readable on mobile", async ({ page }) => {
   await expect(page.getByTestId("positions-table")).toBeVisible();
 });
 
-test("floating pnl chat opens as a mini dialog and links to the standalone window", async ({ page }) => {
+test("inline pnl chat answers from the cached wallet snapshot", async ({ page }) => {
   await page.goto(`/dashboard?walletAddress=${wallet}`);
 
-  await page.getByTestId("pnl-chat-launcher").click();
-  await expect(page.getByTestId("pnl-chat-flyout")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Talk to your P&L" })).toBeVisible();
+  await expect(page.getByTestId("wallet-analyst")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Talk to your wallet P&L" })).toBeVisible();
 
   await page.getByTestId("pnl-chat-input").fill("Which category made me the most profit?");
   await page.getByTestId("pnl-chat-submit").click();
@@ -169,4 +251,13 @@ test("floating pnl chat opens as a mini dialog and links to the standalone windo
 
   const href = await page.getByTestId("pnl-chat-popout").getAttribute("href");
   expect(href).toContain(`/dashboard/chat?walletAddress=${wallet}`);
+});
+
+test("dashboard shows recommendation charts and wrapped recap", async ({ page }) => {
+  await page.goto(`/dashboard?walletAddress=${wallet}`);
+
+  await expect(page.getByTestId("category-bubbles")).toBeVisible();
+  await expect(page.getByTestId("activity-chart")).toBeVisible();
+  await expect(page.getByTestId("dashboard-recommendations")).toContainText("Bitcoin above $150k");
+  await expect(page.getByTestId("wallet-wrapped")).toContainText("Crypto specialist");
 });

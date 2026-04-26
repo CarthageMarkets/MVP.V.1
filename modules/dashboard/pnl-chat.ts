@@ -67,10 +67,17 @@ function buildFallbackAnswer(
   const recentProfit = mostRecentProfitablePosition(snapshot.positions);
 
   const lines = [
-    `Wallet ${snapshot.requestedWallet} currently shows ${formatCurrency(snapshot.summary.totalPnl)} total P&L across ${snapshot.summary.openPositions} open positions.`,
+    `Wallet ${snapshot.requestedWallet} shows ${formatCurrency(snapshot.summary.totalPnl)} marked P&L across ${snapshot.summary.openPositions} open positions and ${snapshot.analytics30d.tradeCount} trades in the last 30 days.`,
   ];
 
-  if (bestCategory) {
+  if (snapshot.analytics30d.bestCategory) {
+    const category = snapshot.categoryPerformance.find(
+      (item) => item.category === snapshot.analytics30d.bestCategory
+    );
+    lines.push(
+      `${snapshot.analytics30d.bestCategory} is the strongest 30-day theme by current marked P&L${category ? ` (${formatCurrency(category.totalPnl)} P&L on ${formatCurrency(category.volume)} of recent volume)` : ""}.`
+    );
+  } else if (bestCategory) {
     lines.push(
       `Your strongest category right now is ${bestCategory.category}, contributing ${formatCurrency(bestCategory.totalPnl)} on ${formatCurrency(bestCategory.notionalValue)} of notional.`
     );
@@ -101,6 +108,11 @@ function buildFallbackAnswer(
   const normalizedQuestion = question.toLowerCase();
   if (normalizedQuestion.includes("category")) {
     lines.push("If you want, ask me to rank all categories by profit or explain whether the wallet is concentrated too heavily in one theme.");
+  } else if (normalizedQuestion.includes("avoid") && worstCategory) {
+    lines.push(`${worstCategory.category} is the category to review most carefully because it has the weakest marked P&L in this snapshot.`);
+  } else if (normalizedQuestion.includes("similar") || normalizedQuestion.includes("recommend")) {
+    const names = snapshot.recommendedMarkets.slice(0, 3).map((market) => market.title);
+    lines.push(names.length > 0 ? `Similar markets to review: ${names.join("; ")}.` : "No similar live markets were available for the wallet's strongest categories.");
   } else if (normalizedQuestion.includes("when")) {
     lines.push("This dashboard is snapshot-based, so the timing answer comes from the latest profitable position update rather than a full realized-P&L timeline.");
   } else {
@@ -125,10 +137,12 @@ function buildPrompt(
     `Realized P&L: ${snapshot.summary.realizedPnl}`,
     `Open positions: ${snapshot.summary.openPositions}`,
     `Recent trade count: ${snapshot.summary.recentTradeCount}`,
+    `30-day analytics: ${JSON.stringify(snapshot.analytics30d)}`,
     `Last updated: ${snapshot.summary.lastUpdated ?? "unknown"}`,
-    `Category breakdown: ${JSON.stringify(snapshot.categoryBreakdown.slice(0, 8))}`,
+    `Category performance: ${JSON.stringify(snapshot.categoryPerformance.slice(0, 8))}`,
     `Top positions: ${JSON.stringify(snapshot.positions.slice(0, 8))}`,
     `Recent trades: ${JSON.stringify(snapshot.recentTrades.slice(0, 10))}`,
+    `Recommended markets: ${JSON.stringify(snapshot.recommendedMarkets.slice(0, 6))}`,
     `User question: ${question}`,
     "Return a concise answer with direct findings first, then 1-2 next-step suggestions.",
   ].join("\n");

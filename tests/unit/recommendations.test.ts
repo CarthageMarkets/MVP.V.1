@@ -3,7 +3,7 @@ import type {
   PolymarketDataPosition,
   PolymarketDataTrade,
 } from "@/modules/ingestion/polymarket";
-import type { Market } from "@/modules/edge/markets";
+import type { Market, MarketCategory } from "@/modules/edge/markets";
 import { __internal, parseRecommendationCategory } from "@/modules/edge/recommendations";
 
 const markets: Market[] = [
@@ -185,7 +185,7 @@ describe("trade pnl aggregation", () => {
       },
     ];
 
-    const known = new Map<string, string>([
+    const known = new Map<string, MarketCategory>([
       ["0xaaa", "Crypto"],
       ["0xbbb", "Economics"],
     ]);
@@ -222,7 +222,7 @@ describe("trade pnl aggregation", () => {
       },
     ];
 
-    const known = new Map<string, string>([["0xabc", "Sports"]]);
+    const known = new Map<string, MarketCategory>([["0xabc", "Sports"]]);
     const result = __internal.computeTradeCategoryPnl(trades, positions, known);
     expect(result?.bestCategory).toBe("Sports");
   });

@@ -69,7 +69,7 @@ export function PnlChatPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question,
-          snapshot: payload,
+          snapshotId: payload.snapshotId,
         }),
       });
 
@@ -144,7 +144,8 @@ export function PnlChatPanel({
       <div className="pnl-chat-context">
         <span>Wallet {payload.requestedWallet.slice(0, 6)}...{payload.requestedWallet.slice(-4)}</span>
         <span>{payload.summary.openPositions} positions</span>
-        <span>{payload.categoryBreakdown.length} categories</span>
+        <span>{payload.analytics30d.tradeCount} trades in 30D</span>
+        <span>{payload.categoryPerformance.length} categories</span>
       </div>
 
       <div className="pnl-chat-log" data-testid="pnl-chat-log">
@@ -173,14 +174,14 @@ export function PnlChatPanel({
       </div>
 
       <div className="pnl-chat-suggestions">
-        <button type="button" onClick={() => setInput("In which category did I make the most profit?")}>
-          Best category
+        <button type="button" onClick={() => setInput("Where did I make the most profit?")}>
+          Profit source
         </button>
-        <button type="button" onClick={() => setInput("When did I last have the strongest profitable position?")}>
-          Best timing
+        <button type="button" onClick={() => setInput("Which category should I avoid?")}>
+          Avoid
         </button>
-        <button type="button" onClick={() => setInput("Which position is dragging my P&L the most?")}>
-          Biggest drag
+        <button type="button" onClick={() => setInput("Which similar markets match my wallet history?")}>
+          Similar markets
         </button>
       </div>
 

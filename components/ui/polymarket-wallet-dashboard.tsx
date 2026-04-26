@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { normalizeWalletAddress } from "@/modules/edge/contracts";
-import { FloatingPnlChat } from "@/components/ui/pnl-chat";
+import { PnlChatPanel } from "@/components/ui/pnl-chat";
 import type {
   ApiResponse,
+  PolymarketWalletActivityPoint,
   PolymarketWalletCategoryBreakdown,
+  PolymarketWalletCategoryPerformance,
   PolymarketWalletDashboardPayload,
   PolymarketWalletPosition,
+  PolymarketWalletRecommendedMarket,
   PolymarketWalletTrade,
 } from "@/modules/shared/types";
 
@@ -37,9 +40,20 @@ function formatPrice(value: number): string {
   return `${(value * 100).toFixed(1)}c`;
 }
 
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
 function formatTimestamp(value: string | null): string {
   if (!value) return "No recent activity";
   return new Date(value).toLocaleString();
+}
+
+function formatShortDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
 }
 
 function pnlClass(value: number): string {
@@ -197,6 +211,265 @@ function TradesPanel({
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+function CategoryBubblesPanel({
+  items,
+}: {
+  items: PolymarketWalletCategoryPerformance[];
+}) {
+  const maxVolume = Math.max(1, ...items.map((item) => item.volume));
+  const display = items.slice(0, 7);
+
+  return (
+    <section className="wallet-panel wallet-bubble-panel" data-testid="category-bubbles">
+      <div className="wallet-panel-head">
+        <div>
+          <p className="wallet-panel-kicker">Category Bubbles</p>
+          <h2>Where the last 30 days clustered</h2>
+        </div>
+      </div>
+      {display.length === 0 ? (
+        <p className="wallet-muted">No 30-day category activity found for this wallet.</p>
+      ) : (
+        <div className="wallet-bubble-field">
+          {display.map((item, index) => {
+            const size = 92 + (item.volume / maxVolume) * 86;
+            return (
+              <div
+                key={item.category}
+                className={`wallet-category-bubble ${item.totalPnl >= 0 ? "profit" : "loss"}`}
+                style={{
+                  width: size,
+                  height: size,
+                  transform: `translateY(${index % 2 === 0 ? 0 : 18}px)`,
+                }}
+              >
+                <span>{item.category}</span>
+                <strong>{formatCurrency(item.totalPnl)}</strong>
+                <em>{formatCompactCurrency(item.volume)} vol</em>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ActivityChart({
+  points,
+}: {
+  points: PolymarketWalletActivityPoint[];
+}) {
+  const maxVolume = Math.max(1, ...points.map((point) => point.volume));
+  const visible = points.slice(-30);
+
+  return (
+    <section className="wallet-panel wallet-chart-panel" data-testid="activity-chart">
+      <div className="wallet-panel-head">
+        <div>
+          <p className="wallet-panel-kicker">30D Flow</p>
+          <h2>Trade activity</h2>
+        </div>
+      </div>
+      <div className="wallet-bar-chart" aria-label="Last 30 days trade volume">
+        {visible.map((point) => (
+          <div key={point.date} className="wallet-bar-column" title={`${point.date}: ${formatCurrency(point.volume)} volume`}>
+            <span
+              className={point.sellCount > point.buyCount ? "sell" : "buy"}
+              style={{ height: `${Math.max(6, (point.volume / maxVolume) * 100)}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="wallet-chart-axis">
+        <span>{visible[0] ? formatShortDate(`${visible[0].date}T00:00:00Z`) : "Start"}</span>
+        <span>{visible[visible.length - 1] ? formatShortDate(`${visible[visible.length - 1].date}T00:00:00Z`) : "Now"}</span>
+      </div>
+    </section>
+  );
+}
+
+function CategoryPnlChart({
+  items,
+}: {
+  items: PolymarketWalletCategoryPerformance[];
+}) {
+  const maxAbs = Math.max(1, ...items.map((item) => Math.abs(item.totalPnl)));
+
+  return (
+    <section className="wallet-panel wallet-chart-panel" data-testid="category-pnl-chart">
+      <div className="wallet-panel-head">
+        <div>
+          <p className="wallet-panel-kicker">Profit Map</p>
+          <h2>Category P&amp;L</h2>
+        </div>
+      </div>
+      <div className="wallet-pnl-bars">
+        {items.slice(0, 7).map((item) => (
+          <div key={item.category} className="wallet-pnl-row">
+            <span>{item.category}</span>
+            <div className="wallet-pnl-track">
+              <i
+                className={item.totalPnl >= 0 ? "positive" : "negative"}
+                style={{ width: `${Math.max(4, (Math.abs(item.totalPnl) / maxAbs) * 100)}%` }}
+              />
+            </div>
+            <strong className={pnlClass(item.totalPnl)}>{formatCurrency(item.totalPnl)}</strong>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PositionExposureChart({
+  positions,
+}: {
+  positions: PolymarketWalletPosition[];
+}) {
+  const display = positions.slice(0, 5);
+  const maxNotional = Math.max(1, ...display.map((position) => position.notionalValue));
+
+  return (
+    <section className="wallet-panel wallet-chart-panel" data-testid="position-exposure-chart">
+      <div className="wallet-panel-head">
+        <div>
+          <p className="wallet-panel-kicker">Exposure</p>
+          <h2>Largest open positions</h2>
+        </div>
+      </div>
+      <div className="wallet-exposure-list">
+        {display.map((position) => (
+          <div key={`${position.conditionId}-${position.outcome}`} className="wallet-exposure-row">
+            <div>
+              <span>{position.title}</span>
+              <em>{position.category} · {formatPrice(position.currentPrice)}</em>
+            </div>
+            <div className="wallet-exposure-meter">
+              <i style={{ width: `${Math.max(5, (position.notionalValue / maxNotional) * 100)}%` }} />
+            </div>
+            <strong>{formatCurrency(position.notionalValue)}</strong>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RecommendationMarketsPanel({
+  markets,
+}: {
+  markets: PolymarketWalletRecommendedMarket[];
+}) {
+  return (
+    <section className="wallet-panel wallet-recommendation-panel" data-testid="dashboard-recommendations">
+      <div className="wallet-panel-head">
+        <div>
+          <p className="wallet-panel-kicker">Similar Markets</p>
+          <h2>Markets matched to wallet history</h2>
+        </div>
+        <a className="wallet-secondary-button" href="/v1/recommendations" title="Recommendation endpoint">
+          /v1/recommendations
+        </a>
+      </div>
+      {markets.length === 0 ? (
+        <p className="wallet-muted">No live markets matched the wallet's strongest categories right now.</p>
+      ) : (
+        <div className="wallet-recommendation-grid">
+          {markets.map((market) => (
+            <a
+              key={market.marketId}
+              className="wallet-rec-card"
+              href={market.externalUrl ?? "https://polymarket.com"}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <div className="wallet-rec-card-top">
+                <span className="wallet-chip">{market.category}</span>
+                <strong>{formatPercent(market.personalFit)} fit</strong>
+              </div>
+              <h3>{market.title}</h3>
+              <div className="wallet-rec-stats">
+                <span>{formatPercent(market.marketImpliedChance)} market-implied chance</span>
+                <span>{formatCompactCurrency(market.volume)} volume</span>
+              </div>
+              <p>{market.rationale.join(" ")}</p>
+            </a>
+          ))}
+        </div>
+      )}
+      <p className="wallet-muted wallet-decision-copy">
+        Decision support only. Market-implied chance comes from Polymarket YES price; fit score is a wallet-history match, not a promise of profit.
+      </p>
+    </section>
+  );
+}
+
+function WrappedSection({
+  payload,
+}: {
+  payload: PolymarketWalletDashboardPayload;
+}) {
+  const cards = [
+    {
+      label: "Top Category",
+      value: payload.wrapped.topCategory ?? "No clear winner",
+      note: payload.analytics30d.bestCategory
+        ? "Strongest marked category in this 30-day wallet view."
+        : "More trade history is needed for a stronger read.",
+    },
+    {
+      label: "Biggest Win",
+      value: payload.wrapped.biggestWinTitle ?? "No profitable position",
+      note: payload.analytics30d.bestPosition
+        ? formatCurrency(payload.analytics30d.bestPosition.totalPnl)
+        : "No positive current P&L returned.",
+    },
+    {
+      label: "Biggest Drag",
+      value: payload.wrapped.biggestDragTitle ?? "No major drag",
+      note: payload.analytics30d.worstPosition
+        ? formatCurrency(payload.analytics30d.worstPosition.totalPnl)
+        : "No negative current P&L returned.",
+    },
+    {
+      label: "Trading Personality",
+      value: payload.wrapped.tradingPersonality,
+      note: `${payload.analytics30d.tradeCount} trades across ${payload.categoryPerformance.length} categories.`,
+    },
+  ];
+
+  return (
+    <section className="wallet-wrapped" data-testid="wallet-wrapped">
+      <div className="wallet-wrapped-intro">
+        <p className="wallet-panel-kicker">Wallet Wrapped</p>
+        <h2>Your 30-day prediction-market tape</h2>
+      </div>
+      <div className="wallet-wrapped-grid">
+        {cards.map((card) => (
+          <article key={card.label} className="wallet-wrapped-card">
+            <p>{card.label}</p>
+            <h3>{card.value}</h3>
+            <span>{card.note}</span>
+          </article>
+        ))}
+      </div>
+      <div className="wallet-watchlist">
+        <p className="wallet-panel-kicker">Next Markets To Watch</p>
+        {payload.wrapped.nextMarketsToWatch.length === 0 ? (
+          <p className="wallet-muted">No matched live markets available right now.</p>
+        ) : (
+          <ol>
+            {payload.wrapped.nextMarketsToWatch.map((title) => (
+              <li key={title}>{title}</li>
+            ))}
+          </ol>
+        )}
+      </div>
     </section>
   );
 }
@@ -386,7 +659,7 @@ export function PolymarketWalletDashboard({
         <>
           <section className="wallet-summary-strip">
             <div className="wallet-status-card">
-              <p className="wallet-panel-kicker">Live wallet</p>
+              <p className="wallet-panel-kicker">Live wallet · 30D analysis</p>
               <h2>{payload.profile.pseudonym ?? payload.profile.name ?? "Anonymous trader"}</h2>
               <p className="wallet-status-meta">
                 Requested {payload.requestedWallet}
@@ -399,29 +672,37 @@ export function PolymarketWalletDashboard({
 
             <div className="wallet-stats-grid">
               <WalletStatCard
-                label="Open Positions"
-                value={payload.summary.openPositions.toString()}
-                note="Open contracts tracked from current wallet positions."
+                label="30D Trades"
+                value={payload.analytics30d.tradeCount.toString()}
+                note={`${payload.analytics30d.buyCount} buys · ${payload.analytics30d.sellCount} sells from public trade history.`}
               />
               <WalletStatCard
-                label="Notional Value"
-                value={formatCompactCurrency(payload.summary.notionalValue)}
-                note="Mark-to-market value using current Polymarket prices."
+                label="30D Volume"
+                value={formatCompactCurrency(payload.analytics30d.volume)}
+                note="Estimated trade notional from size times price."
               />
               <WalletStatCard
-                label="Cash P&L"
-                value={formatCurrency(payload.summary.cashPnl)}
-                note="Open-position cash P&L returned by Polymarket."
-                tone={payload.summary.cashPnl >= 0 ? "positive" : "negative"}
+                label="Best Category"
+                value={payload.analytics30d.bestCategory ?? "None"}
+                note="Category match used to find similar live markets."
               />
               <WalletStatCard
                 label="Total P&L"
                 value={formatCurrency(payload.summary.totalPnl)}
-                note={`${payload.summary.recentTradeCount} recent trades pulled into the feed.`}
+                note="Current marked P&L from open Polymarket positions."
                 tone={payload.summary.totalPnl >= 0 ? "positive" : "negative"}
               />
             </div>
           </section>
+
+          <section className="wallet-story-grid">
+            <CategoryBubblesPanel items={payload.categoryPerformance} />
+            <ActivityChart points={payload.analytics30d.activity} />
+            <CategoryPnlChart items={payload.categoryPerformance} />
+            <PositionExposureChart positions={payload.positions} />
+          </section>
+
+          <RecommendationMarketsPanel markets={payload.recommendedMarkets} />
 
           <section className="wallet-dashboard-grid">
             <div className="wallet-dashboard-main">
@@ -433,7 +714,11 @@ export function PolymarketWalletDashboard({
             </div>
           </section>
 
-          <FloatingPnlChat payload={payload} />
+          <section className="wallet-analyst-section" data-testid="wallet-analyst">
+            <PnlChatPanel payload={payload} mode="full" />
+          </section>
+
+          <WrappedSection payload={payload} />
         </>
       )}
     </main>
